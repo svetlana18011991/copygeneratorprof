@@ -172,9 +172,40 @@
         fixedFooter.remove();
       }
       if (!pages.length) throw new Error('Нет страниц для PDF');
+      // The source paginator runs before all final font/image metrics settle.
+      // Fit only overflowing print columns, keeping the complete content together.
+      // CSS zoom changes layout dimensions as well as painting; unlike a transform
+      // it lets us verify that nothing remains outside the printable area.
       for (const page of pages) {
         for (const area of page.querySelectorAll('.ege-exam-column,.ege-selective-sheet-content')) {
-          if (area.scrollHeight > area.clientHeight + 5) throw new Error('Задание не помещается на страницу PDF. Выберите другой формат.');
+          if (area.scrollHeight <= area.clientHeight + 5 && area.scrollWidth <= area.clientWidth + 5) continue;
+          const win = doc.defaultView;
+          const style = win.getComputedStyle(area);
+          const px = name => parseFloat(style[name]) || 0;
+          const availableW = area.clientWidth - px('paddingLeft') - px('paddingRight');
+          const availableH = area.clientHeight - px('paddingTop') - px('paddingBottom');
+          if (availableW <= 0 || availableH <= 0) throw new Error('Не удалось измерить область печати.');
+          let inner = area.querySelector(':scope > .ege-exam-column-content');
+          if (!inner) {
+            inner = doc.createElement('div');
+            inner.style.display = 'flow-root';
+            while (area.firstChild) inner.appendChild(area.firstChild);
+            area.appendChild(inner);
+          }
+          inner.style.setProperty('width', availableW + 'px', 'important');
+          inner.style.setProperty('max-width', 'none', 'important');
+          inner.style.setProperty('min-width', '0', 'important');
+          inner.style.setProperty('box-sizing', 'border-box', 'important');
+          const naturalH = Math.max(inner.scrollHeight, inner.getBoundingClientRect().height);
+          const naturalW = Math.max(inner.scrollWidth, availableW);
+          let scale = Math.min(1, (availableH - 3) / Math.max(1,naturalH), (availableW - 2) / Math.max(1,naturalW));
+          for (let attempt=0; attempt<12; attempt++) {
+            inner.style.setProperty('zoom', String(scale), 'important');
+            if (area.scrollHeight <= area.clientHeight + 2 && area.scrollWidth <= area.clientWidth + 2) break;
+            scale *= .96;
+          }
+          if (area.scrollHeight > area.clientHeight + 5 || area.scrollWidth > area.clientWidth + 5)
+            throw new Error('Не удалось разместить задание целиком без обрезки.');
         }
       }
       const paperW = landscape ? 297 : 210;
