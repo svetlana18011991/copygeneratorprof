@@ -144,7 +144,7 @@ def build(out, manifest):
                 raw=git('cat-file','blob',oid).replace(b'\r\n',b'\n')
                 # Wait for initialized scripts, not unrelated images and fonts.
                 marker=b"window.addEventListener('load', () => setTimeout(openFromLink, 0), {once:true});"
-                data=raw.replace(marker,b"if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(openFromLink, 0), {once:true}); else setTimeout(openFromLink, 0);")
+                data=raw.replace(marker,b"if (document.readyState === 'complete') setTimeout(openFromLink, 0); else document.addEventListener('DOMContentLoaded', () => setTimeout(openFromLink, 0), {once:true});")
                 key=hashlib.sha256(data).hexdigest()
             else:key=oid;data=None
             rel='ege-objects/'+key+ext;mapping[name]=rel
@@ -154,6 +154,9 @@ def build(out, manifest):
         # Historical entry pages cannot produce new links; route ordinary access to root.
         setup='''<base href="../../"><script>window.__EGE_RELEASE={id:%s,archive:true,root:new URL('../../',location.href).href};window.__EGE_ARCHIVE_FILES=%s;if(!location.hash.startsWith('#student='))location.replace(window.__EGE_RELEASE.root);</script>'''%(safe_json(version),safe_json(mapping))
         archived=script_paths(html,mapping,True)
+        # Restore the original synchronous execution order in student snapshots.
+        # The inline database initialization and legacy core depend on it.
+        archived=re.sub(r'(<script\\b[^>]*?)\\s+defer(?=\\s|>)', r'\1', archived, flags=re.I)
         # Hidden generator does not need to typeset its preview. The pupil
         # document has its own embedded mathematical engine.
         archived=re.sub(r'<script\b[^>]*\bsrc=["\']https://cdn\.jsdelivr\.net/npm/mathjax@3/es5/tex-mml-chtml\.js["\'][^>]*>\s*</script>', '<script>window.MathJax=window.MathJax||{};window.MathJax.typesetPromise=()=>Promise.resolve();</script>', archived, flags=re.I)
