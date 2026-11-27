@@ -2,9 +2,10 @@
    Libraries load on demand. PDF export does not fall back to HTML. */
 (function () {
   'use strict';
+  const libraryBase = new URL('.', document.currentScript ? document.currentScript.src : document.baseURI);
   const CDNS = [
-    ['html2canvas', 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'],
-    ['jspdf', 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js']
+    ['html2canvas', new URL('html2canvas.min.js', libraryBase).href],
+    ['jspdf', new URL('jspdf.umd.min.js', libraryBase).href]
   ];
   const loaded = new Map();
   function ensureLibrary(key, url) {
