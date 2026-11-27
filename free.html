@@ -8,7 +8,8 @@
 <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-svg.js"></script>
 <script defer src="ege_free_bank.js?v=20261127-free30"></script>
 <script defer src="pdf_export.js?v=20261127-free30"></script>
-<script defer src="ege_free.js?v=20261127-free30"></script>
+<script defer src="ege_free_scratchpad.js?v=20261127-check-draft"></script>
+<script defer src="ege_free.js?v=20261127-check-draft"></script>
 <style>
 :root{color-scheme:dark;--orange:#ff8c00;--border:#6b4b24;--ink:#ececec}
 *{box-sizing:border-box}body{margin:0;padding:18px 24px 30px;background:radial-gradient(circle at top,rgba(255,196,75,.16),transparent 42%),radial-gradient(circle at bottom,rgba(255,166,64,.10),transparent 36%),#121212;color:var(--ink);font:16px/1.5 'Segoe UI',Tahoma,Arial,sans-serif;min-height:100vh}a,button{-webkit-tap-highlight-color:transparent}a:focus-visible,button:focus-visible{outline:2px solid #fff;outline-offset:3px}button{font:inherit;cursor:pointer}a{text-decoration:none}
@@ -33,6 +34,12 @@
 @media print{#examTimer,#examNote{display:none!important}body.print-keys #freeTasks,body.print-keys #variantTitle{display:none!important}body.print-keys #freeAnswers{display:block!important;border:0;margin:0;padding:0}body.print-keys #freeAnswers .answer-row{break-inside:avoid;color:#171717}body.print-keys #freeAnswers h3{color:#171717;font-size:15pt;text-align:center}body.print-keys .print-keys-title{display:block;text-align:center;font-size:12pt}}
 
 #freePaper:not(.interactive) .answer-entry{display:none} #topInteractive[aria-pressed="true"]{background:#286b3a;color:white;border-color:#286b3a}
+
+#freePaper:not(.interactive) .free-draft,#freePaper:not(.interactive) .instant-check,#freePaper:not(.interactive) .manual-check{display:none!important}
+#freePaper:not(.instant-mode) .instant-check,#freePaper:not(.instant-mode) .manual-check{display:none!important}
+.free-draft{margin:10px 0 0 30px;min-width:0;color:#222;color-scheme:light}.free-draft button{font-family:inherit}.free-draft [id^="draw-wrapper-"]{margin-top:8px!important}.free-draft [id^="draw-wrapper-"] button:focus-visible{outline:2px solid #1976d2}.free-draft [id^="draw-wrapper-"] input{accent-color:#1976d2}.free-draft-toggle,.instant-check,.manual-check{line-height:1.4;font-family:inherit;font-size:14px;font-weight:600;border-radius:7px;padding:7px 11px;cursor:pointer}.free-draft-toggle{background:#fff3e0;color:#a64b00;border:1px solid #ffcc80}.instant-check,.manual-check{background:#e8f5e9;color:#246737;border:1px solid #8cbf98}.manual-answer{margin:8px 0;color:#244b35}.free-draft .draft-hint{font-size:12px;color:#555;margin:5px 0}.answer-entry{flex-wrap:wrap}.free-check-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;background:#f1f5f9;border:1px solid #d6e0eb;border-radius:9px;padding:10px 12px;color:#243c54;margin:0 0 12px}.free-check-bar button{color:#214b74;background:#fff;border:1px solid #aabed2;border-radius:6px;padding:6px 10px;cursor:pointer;font:inherit;font-size:14px}.free-mode-dialog{width:min(490px,calc(100% - 28px));border:1px solid #735027;border-radius:16px;padding:24px;background:#211c17;color:#f5f2ed;box-shadow:0 12px 50px #0008}.free-mode-dialog::backdrop{background:#000a}.free-mode-dialog h2{margin:0 0 8px;color:#ffb15c}.free-mode-dialog p{margin:0 0 15px}.free-mode-choice{display:block;width:100%;text-align:left;background:#30271e;border:1px solid #8b6336;color:#f5f2ed;border-radius:10px;padding:13px;margin:10px 0;cursor:pointer;font:inherit}.free-mode-choice:hover,.free-mode-choice:focus-visible{border-color:#ffae55;background:#403023}.free-mode-choice strong{display:block;color:#ffbd78}.free-mode-choice small{display:block;color:#e4d9cb;margin-top:3px}.free-mode-cancel{font:inherit;background:transparent;border:0;color:#ddd;cursor:pointer;padding:8px}.free-draft [id^="draft-diagram-card-"]{max-width:80%}.free-draft [id^="draft-diagram-card-"] img,.free-draft [id^="draft-diagram-card-"] svg{max-width:100%!important}
+@media(max-width:560px){.free-draft{margin-left:0}.free-draft [id^="draw-wrapper-"]>div:first-child{gap:5px!important;padding:7px!important}.free-draft [id^="draw-wrapper-"] select{max-width:100%}}
+@media print{.free-draft,.instant-check,.manual-check,.manual-answer,.free-check-bar,.free-mode-dialog,#draftVisualZoomOverlay{display:none!important}}
 </style>
 </head>
 <body>
@@ -43,12 +50,12 @@
 <h2 id="freeHeading">Случайный вариант ЕГЭ</h2><p>В бесплатной версии доступно около <strong>30% банка заданий по каждому номеру ЕГЭ (№ 1–19)</strong>. Генерируйте варианты, скачивайте задания и ответы отдельными PDF-файлами или решайте интерактивно прямо на сайте. Генерация доступна без пароля.</p>
 <fieldset class="free-modes"><legend>Режим генерации</legend><label><input type="radio" name="freeMode" value="full" checked> Полный вариант (1–19)</label><label><input type="radio" name="freeMode" value="first"> Первая часть (1–12)</label><label><input type="radio" name="freeMode" value="second"> Вторая часть (13–19)</label></fieldset>
 <div class="actions"><button type="button" class="btn primary" id="generateFree">Сгенерировать вариант</button><button type="button" class="btn outline" id="topPrint" hidden>Скачать PDF</button><button type="button" class="btn outline" id="topInteractive" hidden aria-pressed="false" aria-controls="freeTasks">Решать интерактивно</button></div>
-<div class="actions exam-controls"><button type="button" class="btn outline" id="startExam">Пробный экзамен · 3 ч 55 мин</button><button type="button" class="btn outline" id="printKeys" hidden>Скачать ответы PDF</button></div><p id="examNote" hidden>Ответы и PDF будут доступны после завершения экзамена. Вторую часть решайте на бумаге.</p><div id="variantStatus" role="status" aria-live="polite"></div><div id="freeError" class="error" role="alert" hidden></div>
+<div class="actions exam-controls"><button type="button" class="btn outline" id="startExam">Пробный экзамен · 3 ч 55 мин</button><button type="button" class="btn outline" id="printKeys" hidden>Скачать ответы PDF</button></div><p id="examNote" hidden>Ответы и PDF будут доступны после завершения экзамена. Вторую часть решайте в черновике или на бумаге.</p><div id="variantStatus" role="status" aria-live="polite"></div><div id="freeError" class="error" role="alert" hidden></div>
 <div class="upgrade"><p><strong>Нужны конкретные задания?</strong><br>Весь банк заданий, ручной подбор, расширенные настройки PDF, интерактивные HTML-файлы, домашние работы по ссылке и отчёты доступны в полной версии.</p><a href="index.html?access=full" class="btn outline">Войти в полную версию</a></div>
 </section>
 <div id="examTimer" hidden role="timer"></div>
 <section class="paper" id="freePaper" hidden aria-labelledby="variantTitle">
-<h2 id="variantTitle">Вариант</h2><div id="freeTasks"></div>
+<h2 id="variantTitle">Вариант</h2><div id="freeCheckBar" class="free-check-bar" hidden><span id="freeCheckLabel"></span><button type="button" id="changeFreeCheck">Изменить режим</button></div><div id="freeTasks"></div>
 <div class="actions"><button type="button" class="btn primary" id="checkFree" hidden>Проверить ответы</button><button type="button" class="btn outline" id="bottomPrint">Скачать PDF</button><button type="button" class="btn outline" id="generateAnother">Сгенерировать новый вариант</button></div>
 <section id="freeResults" class="answers" hidden aria-live="polite"></section>
 <section id="freeAnswers" class="answers" hidden aria-labelledby="answerHeading"><p class="print-keys-title">ЕГЭ. Профильная математика</p><h3 id="answerHeading">Ответы к варианту</h3><div id="answerList"></div></section>
@@ -56,6 +63,7 @@
 </section>
 <p class="brand">Шкатулка математических интерактивов</p>
 </main>
+<dialog id="freeCheckDialog" class="free-mode-dialog" aria-labelledby="freeCheckTitle"><h2 id="freeCheckTitle">Как проверять ответы?</h2><p>Выберите удобный режим решения варианта.</p><button type="button" class="free-mode-choice" data-check-mode="instant"><strong>✓ Мгновенная проверка</strong><small>Проверяйте каждое задание сразу после решения.</small></button><button type="button" class="free-mode-choice" data-check-mode="final"><strong>Проверить весь вариант в конце</strong><small>Решайте без подсказок, затем получите общий результат.</small></button><form method="dialog"><button class="free-mode-cancel">Отмена</button></form></dialog>
 <noscript><p style="text-align:center">Для создания вариантов включите JavaScript в браузере.</p></noscript>
 </body>
 </html>

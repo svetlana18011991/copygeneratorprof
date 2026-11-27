@@ -7,14 +7,14 @@
     const paper=el('freePaper'),tasksEl=el('freeTasks'),answers=el('freeAnswers'),answersList=el('answerList');
     const checkButton=el('checkFree'), printButtons=[el('topPrint'),el('bottomPrint')], results=el('freeResults');
     const last=new Map();
-    let selected=[],generating=false,examActive=false,examDeadline=0,examInterval=0,examFinished=false,exporting=false;
+    let selected=[],generating=false,examActive=false,examDeadline=0,examInterval=0,examFinished=false,exporting=false,checkMode="final";
     const modes=[...document.querySelectorAll('[name="freeMode"]')], examBtn=el('startExam'), keyButtons=[el('printKeys')];
     const topics=['','Планиметрия','Векторы','Стереометрия','Определение вероятности','Теоремы о вероятностях событий','Простейшие уравнения','Значение выражения','Производная и её график','Задачи с прикладным содержанием','Текстовые задачи','Графики функций','Исследование функций'];
     const mode=()=>modes.find(x=>x.checked)?.value||'full';
-    function setExamControls(active){for(const b of [...answerButtons,...printButtons,...keyButtons])b.disabled=active;for(const b of modes)b.disabled=active;generateButton.disabled=anotherButton.disabled=active;examBtn.textContent=active?'Завершить пробный экзамен':'Пробный экзамен · 3 ч 55 мин';checkButton.textContent=active?'Завершить экзамен и проверить':'Проверить ответы';el('examNote').hidden=!active;}
-    function stopExam(){examActive=false;examFinished=true;clearInterval(examInterval);examInterval=0;setExamControls(false);el('examTimer').textContent='Пробный экзамен завершён';for(const input of tasksEl.querySelectorAll('input'))input.readOnly=true;check();}
+    function setExamControls(active){for(const b of [...answerButtons,...printButtons,...keyButtons])b.disabled=active;for(const b of modes)b.disabled=active;generateButton.disabled=anotherButton.disabled=active;examBtn.textContent=active?'Завершить пробный экзамен':'Пробный экзамен · 3 ч 55 мин';checkButton.textContent=active?'Завершить экзамен и проверить':'Проверить ответы';el('examNote').hidden=!active;el('changeFreeCheck').disabled=active||examFinished;updateCheckBar();}
+    function stopExam(){examActive=false;examFinished=true;clearInterval(examInterval);examInterval=0;setExamControls(false);el('examTimer').textContent='Пробный экзамен завершён';for(const input of tasksEl.querySelectorAll('.ans-box'))input.readOnly=true;check();}
     function tick(){if(!examActive)return;const left=Math.max(0,Math.ceil((examDeadline-Date.now())/1000));const t=[Math.floor(left/3600),Math.floor(left/60)%60,left%60].map(x=>String(x).padStart(2,'0')).join(':');el('examTimer').textContent='Осталось: '+t;if(!left)stopExam();}
-    async function beginExam(){if(generating||exporting)return;if(examActive){if(confirm('Завершить экзамен и проверить ответы?'))stopExam();return;}if(!confirm('Начать новый полный вариант на 3 часа 55 минут? Текущий вариант будет заменён.'))return;modes.find(x=>x.value==='full').checked=true;await generate(true);if(!selected.length||paper.hidden)return;setInteractive(true);examActive=true;examDeadline=Date.now()+235*60*1000;setExamControls(true);el('examTimer').hidden=false;tick();examInterval=setInterval(tick,250);}
+    async function beginExam(){if(generating||exporting)return;if(examActive){if(confirm('Завершить экзамен и проверить ответы?'))stopExam();return;}if(!confirm('Начать новый полный вариант на 3 часа 55 минут? Текущий вариант будет заменён.'))return;modes.find(x=>x.value==='full').checked=true;await generate(true);if(!selected.length||paper.hidden)return;checkMode="final";setInteractive(true);examActive=true;examDeadline=Date.now()+235*60*1000;setExamControls(true);el('examTimer').hidden=false;tick();examInterval=setInterval(tick,250);}
     window.addEventListener('beforeunload',e=>{if(examActive){e.preventDefault();e.returnValue='';}});
     window.addEventListener('afterprint',()=>document.body.classList.remove('print-keys'));
     function showError(message){el('freeError').textContent=message;el('freeError').hidden=false;}
@@ -45,12 +45,19 @@
                 const input=document.createElement('input');input.type='text';input.className='ans-box';input.id='free-answer-'+group.number;input.placeholder='Ответ...';input.inputMode='decimal';input.autocomplete='off';input.setAttribute('aria-label','Ответ на задание '+group.number);
                 const feedback=document.createElement('span');feedback.className='answer-feedback';feedback.setAttribute('aria-live','polite');
                 input.addEventListener('input',()=>{delete input.dataset.status;delete feedback.dataset.status;feedback.textContent='';results.hidden=true;});
-                entry.append(input,feedback);content.append(entry);
+                const single=document.createElement('button');single.type='button';single.className='instant-check';single.textContent='✓ Проверить';single.addEventListener('click',()=>{if(!examActive&&checkMode==='instant')checkOne(group,task);});
+                input.addEventListener('keydown',e=>{if(e.key==='Enter'&&checkMode==='instant'&&!examActive){e.preventDefault();checkOne(group,task);}});
+                entry.append(input,single,feedback);content.append(entry);
             }
             const line=document.createElement('div');line.className='print-answer';line.textContent=group.part===1?'Ответ: __________________________':'Решение выполняется с полным обоснованием.';content.append(line);
-            row.append(num);if(diagram)row.append(diagram);row.append(content);article.append(row);frag.append(article);
+            row.append(num);if(diagram)row.append(diagram);row.append(content);article.append(row);
+            if(group.part===2){const show=document.createElement('button');show.type='button';show.className='manual-check';show.textContent='Показать ответ';const answer=document.createElement('div');answer.className='manual-answer';answer.hidden=true;show.addEventListener('click',()=>{if(examActive||checkMode!=='instant')return;answer.hidden=!answer.hidden;show.textContent=answer.hidden?'Показать ответ':'Скрыть ответ';if(!answer.hidden){answer.innerHTML=mathHTML(task[1]);typeset(answer);}});content.append(show,answer);}
+            const draft=document.createElement('div');draft.className='free-draft';const toggle=document.createElement('button');toggle.type='button';toggle.className='free-draft-toggle';toggle.textContent='✏️ Черновик';toggle.setAttribute('aria-expanded','false');const id='free-'+group.number;toggle.setAttribute('aria-controls','draw-wrapper-'+id);draft.append(toggle);
+            const source=diagram?diagram.innerHTML:(text.querySelector('svg,img,picture,canvas')?.outerHTML||'');
+            toggle.addEventListener('click',()=>{if(typeof window.freeScratchpadHTML!=='function'){showError('Черновик не загрузился. Обновите страницу.');return;}let wrapper=el('draw-wrapper-'+id);if(!wrapper){draft.insertAdjacentHTML('beforeend',window.freeScratchpadHTML(id,group.part===2,source));wrapper=el('draw-wrapper-'+id);const hint=document.createElement('p');hint.className='draft-hint';hint.textContent='Поле прокручивается вниз. На телефоне выберите ↕️ для прокрутки пальцем, затем карандаш для записи.';wrapper.append(hint);}const active=wrapper.style.display==='none'||!wrapper.style.display;window.toggleCanvas(id);toggle.setAttribute('aria-expanded',String(active));toggle.textContent=active?'✏️ Свернуть черновик':'✏️ Черновик';});
+            article.append(draft);frag.append(article);
         }
-        tasksEl.replaceChildren(frag);
+        tasksEl.replaceChildren(frag);window.mainCanvases={};
     }
     function drawAnswers(){const frag=document.createDocumentFragment();for(const {group,task} of selected){
         const row=document.createElement('div');row.className='answer-row';row.dataset.number=group.number;
@@ -58,11 +65,14 @@
         const value=document.createElement('div');value.className='answer-value';value.innerHTML=mathHTML(task[1]);row.append(num,value);frag.append(row);
     }answersList.replaceChildren(frag);}
     function hideAnswers(){clearTypeset(answersList);answersList.replaceChildren();answers.hidden=true;}
-    function setInteractive(active){paper.classList.toggle('interactive',active);interactiveBtn.setAttribute('aria-pressed',String(active));checkButton.hidden=!active;if(!active)results.hidden=true;}
-    function openInteractive(){if(!selected.length||generating||exporting||examActive)return;setInteractive(true);paper.scrollIntoView({behavior:'smooth',block:'start'});}
+    function updateCheckBar(){const active=paper.classList.contains('interactive');el('freeCheckBar').hidden=!active;paper.classList.toggle('instant-mode',active&&!examActive&&checkMode==='instant');el('freeCheckLabel').textContent=examActive||examFinished?'Режим экзамена: проверка в конце':checkMode==='instant'?'Режим: мгновенная проверка':'Режим: проверка всего варианта в конце';el('changeFreeCheck').disabled=examActive||examFinished;}
+    function setInteractive(active){paper.classList.toggle('interactive',active);interactiveBtn.setAttribute('aria-pressed',String(active));checkButton.hidden=!active;if(!active)results.hidden=true;updateCheckBar();}
+    function chooseCheckMode(value){if(examActive||examFinished||generating||exporting)return;const changed=checkMode!==value;checkMode=value;if(changed){results.hidden=true;for(const input of tasksEl.querySelectorAll('.ans-box')){delete input.dataset.status;const feedback=input.parentElement.querySelector('.answer-feedback');delete feedback.dataset.status;feedback.textContent='';}for(const answer of tasksEl.querySelectorAll('.manual-answer')){answer.hidden=true;answer.previousElementSibling.textContent='Показать ответ';}}el('freeCheckDialog').close();setInteractive(true);paper.scrollIntoView({behavior:'smooth',block:'start'});}
+    function openInteractive(){if(!selected.length||generating||exporting||examActive)return;if(examFinished){setInteractive(true);return;}el('freeCheckDialog').showModal();}
+    function checkOne(group,task){const input=el('free-answer-'+group.number),feedback=input.parentElement.querySelector('.answer-feedback');const status=!input.value.trim()?'empty':normalize(input.value)===normalize(task[1])?'correct':'wrong';input.dataset.status=feedback.dataset.status=status;feedback.textContent={correct:'✓ Верно',wrong:'✗ Неверно',empty:'Не решено'}[status];return status;}
     function normalize(value){const s=String(value).trim().replace(/\u2212/g,'-').replace(',','.');return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s)&&Number.isFinite(Number(s))?Number(s):s;}
     function check(){if(generating||!selected.length||examActive)return;const lists={correct:[],wrong:[],empty:[],manual:[]}, statuses=[];
-        for(const {group,task} of selected){const n=group.number;if(group.part!==1){lists.manual.push(n);statuses.push({n,status:'manual'});continue;}const input=el('free-answer-'+n),feedback=input.nextElementSibling;const status=!input.value.trim()?'empty':normalize(input.value)===normalize(task[1])?'correct':'wrong';lists[status].push(n);statuses.push({n,status});input.dataset.status=feedback.dataset.status=status;feedback.textContent={correct:'✓ Верно',wrong:'✗ Неверно',empty:'Не решено'}[status];}
+        for(const {group,task} of selected){const n=group.number;if(group.part!==1){lists.manual.push(n);statuses.push({n,status:'manual'});continue;}const status=checkOne(group,task);lists[status].push(n);statuses.push({n,status});}
         const total=selected.length-lists.manual.length;results.replaceChildren();const title=document.createElement('h3');title.textContent=total?'Результат: '+lists.correct.length+' из '+total+' заданий первой части':'Вторая часть — самостоятельная проверка';results.append(title);
         const grid=document.createElement('div');grid.className='diag-grid';const marks={correct:'✓',wrong:'✗',empty:'—',manual:'Р'};const names={correct:'Верно',wrong:'Неверно',empty:'Не решено',manual:'Ручная проверка'};for(const {n,status} of statuses){const cell=document.createElement('div');cell.className='diag-cell';cell.dataset.status=status;cell.title='№ '+n+': '+names[status];cell.textContent=n+' '+marks[status];grid.append(cell);}results.append(grid);
         for(const [key,label] of Object.entries(names)){if(key==='manual'&&!lists.manual.length||key!=='manual'&&!total)continue;const p=document.createElement('p');p.textContent=label+': '+(lists[key].join(', ')||'—');results.append(p);}
@@ -75,7 +85,7 @@
         for(const item of root.children){
             if(item.classList.contains('part-note'))continue;
             const node=item.cloneNode(true);
-            node.querySelectorAll('.answer-entry,.print-answer,button,input,textarea').forEach(x=>x.remove());
+            node.querySelectorAll('.free-draft,.manual-answer,.answer-entry,.print-answer,button,input,textarea').forEach(x=>x.remove());
             if(!node.matches('h3'))node.classList.add('task-print-block');
             blocks.push(node.outerHTML);
         }
@@ -105,7 +115,7 @@
         finally{if(keys){answers.style.cssText='';hideAnswers();}exporting=false;controls.forEach((b,i)=>b.disabled=states[i]);}
     }
     const printKeys=()=>exportPdf(true),printVariant=()=>exportPdf(false);
-    async function generate(forceFull=false){if(generating||exporting||examActive)return;examFinished=false;el('examTimer').hidden=true;if(!validBank()){showError('Не удалось загрузить бесплатный банк заданий. Обновите страницу.');return;}
+    async function generate(forceFull=false){if(generating||exporting||examActive)return;examFinished=false;checkMode='final';el('examTimer').hidden=true;if(!validBank()){showError('Не удалось загрузить бесплатный банк заданий. Обновите страницу.');return;}
         generating=true;generateButton.disabled=anotherButton.disabled=true;for(const b of answerButtons)b.disabled=true;
         clearError();hideAnswers();setInteractive(false);results.hidden=true;results.replaceChildren();
         try{
@@ -116,7 +126,7 @@
         }catch(e){console.error(e);selected=[];paper.hidden=true;for(const b of keyButtons)b.hidden=true;interactiveBtn.hidden=true;el('topPrint').hidden=true;showError('Не удалось сформировать вариант. Попробуйте ещё раз.');}
         finally{generating=false;generateButton.disabled=anotherButton.disabled=false;for(const b of answerButtons)b.disabled=false;}
     }
-    generateButton.addEventListener('click',generate);anotherButton.addEventListener('click',generate);interactiveBtn.addEventListener('click',openInteractive);
+    generateButton.addEventListener('click',generate);anotherButton.addEventListener('click',generate);interactiveBtn.addEventListener('click',openInteractive);el('changeFreeCheck').addEventListener('click',openInteractive);for(const button of el('freeCheckDialog').querySelectorAll('[data-check-mode]'))button.addEventListener('click',()=>chooseCheckMode(button.dataset.checkMode));
     checkButton.addEventListener('click',()=>{if(examActive){if(confirm('Завершить экзамен и проверить ответы?'))stopExam();}else check();});examBtn.addEventListener('click',beginExam);el('printKeys').addEventListener('click',printKeys);for(const b of printButtons)b.addEventListener('click',printVariant);
     if(!validBank()){generateButton.disabled=true;showError('Бесплатный банк не загрузился. Обновите страницу.');}
 })();
