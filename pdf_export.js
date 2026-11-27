@@ -215,7 +215,7 @@
         indicator.textContent = 'Готовлю PDF: страница ' + (n + 1) + ' из ' + pages.length;
         if (n) pdf.addPage('a4', landscape?'landscape':'portrait');
         const canvas = await window.html2canvas(pages[n], {
-          backgroundColor:'#ffffff', scale:3.1, useCORS:true, allowTaint:false,
+          backgroundColor:'#ffffff', scale:doc.body.dataset.freePdf === '1' ? 2.4 : 3.1, useCORS:true, allowTaint:false,
           logging:false, scrollX:0, scrollY:0, windowWidth:1200, windowHeight:900
         });
         // Each canvas is one paper page, not a long raster split across page boundaries.
