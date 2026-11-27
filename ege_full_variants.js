@@ -603,7 +603,7 @@
         try {
             const entries = getPrintEntries();
             const html = buildPrintDocument(entries, mode === 'fields');
-            printDownload(html, 'ЕГЭ_Варианты_' + (mode === 'compact' ? 'Компактно' : 'С_полями') + '.html');
+            return window.egeDownloadReadyPrintPdf(html, 'ЕГЭ_Варианты_' + (mode === 'compact' ? 'Компактно' : 'С_полями') + '.pdf');
         } catch(err) {showGenerationError(err);}
     };
 

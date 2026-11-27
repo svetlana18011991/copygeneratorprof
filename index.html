@@ -1258,7 +1258,7 @@ body.auth-locked > *:not(#passwordGate) {
             <h3>8. Скачайте нужный формат</h3>
             <p>После генерации доступны несколько форматов.</p>
             <p><strong>💻 Интерактивный вариант.</strong> Ученик решает задания прямо в браузере. Доступны проверка, черновики, разборы и тренировка на аналогах — в зависимости от выбранных настроек.</p>
-            <p><strong>🖨️ Файл для печати (PDF).</strong> Выберите компактную горизонтальную печать A4 в две колонки или формат с полями для решения. Все полные варианты печатаются подряд, после них добавляются общие ключи. Откройте скачанный HTML и выберите «Сохранить в PDF» в окне печати.</p>
+            <p><strong>🖨️ Файл для печати (PDF).</strong> Выберите кнопку PDF без полей или PDF с полями для решения. Полные варианты оформляются на горизонтальном A4, выборочные — на вертикальном A4. Все полные варианты печатаются подряд, после них добавляются общие ключи. Готовый PDF скачивается автоматически, без окна печати.</p>
             <p><strong>🔑 Ключи (Ответы).</strong> Для пачки полных вариантов создаётся таблица ответов ко всем вариантам; для ручной подборки — отдельные ответы.</p>
             <p><strong>🎬 Презентация.</strong> Вариант можно оформить как презентацию: выбрать готовый дизайн или использовать собственное оформление.</p>
             <p><strong>🎮 Игра.</strong> Задания можно использовать в игровых форматах для урока, повторения или командной работы.</p>
@@ -1422,7 +1422,8 @@ body.auth-locked > *:not(#passwordGate) {
         </div>
         <div id="btn-group" class="btn-group">
             <button class="btn-dl btn-html" onclick="downloadStudentHTML()">💻 Интерактивный вариант</button>
-            <button class="btn-dl btn-pdf" onclick="downloadPrintPDF()">🖨️ Файл для печати (PDF)</button>
+            <button class="btn-dl btn-pdf" onclick="downloadPrintPDF('compact')">📄 PDF без полей</button>
+            <button class="btn-dl btn-pdf" onclick="downloadPrintPDF('fields')">📄 PDF с полями</button>
             <button class="btn-dl btn-ans" onclick="downloadAnswers()">🔑 Ключи (Ответы)</button>
             <button class="btn-dl" style="background: #e65100;" onclick="openGameMenu()">🎮 Создать игру</button>
             <button class="btn-dl" style="background: #1976d2;" onclick="openPresentationMenu()">🎬 Создать презентацию</button>
@@ -1595,7 +1596,8 @@ body.auth-locked > *:not(#passwordGate) {
     </div>
 </div>
 
-<script src="app_core.js?v=20261120-diagnosis-1"></script>
+<script src="pdf_export.js?v=20261127-1"></script>
+<script src="app_core.js?v=20261127-pdf-1"></script>
 
 <script src="presentations.js?v=20261104-3"></script>
 
@@ -1794,7 +1796,7 @@ body.auth-locked > *:not(#passwordGate) {
 })();
 </script>
 
-<script src="ege_full_variants.js?v=20261114-exam-structure-1"></script>
+<script src="ege_full_variants.js?v=20261127-pdf-1"></script>
 <script src="link_trial.js?v=20261120-report-min-1"></script>
 </body>
 </html>

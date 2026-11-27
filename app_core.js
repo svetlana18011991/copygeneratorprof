@@ -3349,14 +3349,7 @@
             alert('Не удалось подготовить рисунки для печати: ' + error.message + '\nПроверьте, что файл derivative_print_assets.js добавлен на сайт.');
             return;
         }
-        let b = new Blob([printHtml], { type: "text/html;charset=utf-8" });
-        let a = document.createElement("a");
-        a.href = URL.createObjectURL(b);
-        a.download = "Вариант_Печать_Графики_OK.html";
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(a.href);
+        return window.egeDownloadReadyPrintPdf(printHtml, withFields ? 'Вариант_С_полями.pdf' : 'Вариант_Компактно.pdf');
     }
 
     function downloadAnswers() {
