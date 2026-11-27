@@ -140,6 +140,12 @@ def build(out, manifest):
                 if raw.count(marker)!=1:raise RuntimeError('Student render hook not found in '+sha)
                 patched=raw.replace(marker,b'            if (window.__EGE_REWRITE_STUDENT) html=window.__EGE_REWRITE_STUDENT(html);\n'+marker)
                 key=hashlib.sha256(patched).hexdigest();data=patched
+            elif name=='link_trial.js':
+                raw=git('cat-file','blob',oid).replace(b'\r\n',b'\n')
+                # Wait for initialized scripts, not unrelated images and fonts.
+                marker=b"window.addEventListener('load', () => setTimeout(openFromLink, 0), {once:true});"
+                data=raw.replace(marker,b"if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(openFromLink, 0), {once:true}); else setTimeout(openFromLink, 0);")
+                key=hashlib.sha256(data).hexdigest()
             else:key=oid;data=None
             rel='ege-objects/'+key+ext;mapping[name]=rel
             if not (out/rel).exists():write(out/rel,data if data is not None else git('cat-file','blob',oid))
@@ -148,6 +154,12 @@ def build(out, manifest):
         # Historical entry pages cannot produce new links; route ordinary access to root.
         setup='''<base href="../../"><script>window.__EGE_RELEASE={id:%s,archive:true,root:new URL('../../',location.href).href};window.__EGE_ARCHIVE_FILES=%s;if(!location.hash.startsWith('#student='))location.replace(window.__EGE_RELEASE.root);</script>'''%(safe_json(version),safe_json(mapping))
         archived=script_paths(html,mapping,True)
+        # Hidden generator does not need to typeset its preview. The pupil
+        # document has its own embedded mathematical engine.
+        archived=re.sub(r'<script\b[^>]*\bsrc=["\']https://cdn\.jsdelivr\.net/npm/mathjax@3/es5/tex-mml-chtml\.js["\'][^>]*>\s*</script>', '<script>window.MathJax=window.MathJax||{};window.MathJax.typesetPromise=()=>Promise.resolve();</script>', archived, flags=re.I)
+        archived=re.sub(r'<link\b[^>]*\bhref=["\']https://fonts\.googleapis\.com/[^"\']*["\'][^>]*>', '', archived, flags=re.I)
+        watchdog="""<script>setTimeout(function(){if(document.documentElement.classList.contains('ege-student-link')&&!window.__EGE_LINK_STUDENT_VIEWER_RENDERED){var st=document.createElement('style');st.textContent='html.ege-student-link body::before{content:"Загрузка затянулась. Обновите страницу или откройте ссылку в браузере Chrome/Safari." !important;white-space:normal!important;text-align:center!important;padding:16px!important;}';document.head.appendChild(st);}},45000);</script>"""
+        archived=inject(archived,watchdog)
         archived=inject(archived,setup+'<script>'+assets+'</script>')
         write(out/'ege-archive'/version/'index.html',archived)
         if version==current:
