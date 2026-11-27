@@ -26,7 +26,7 @@
     function validBank(){return bank&&Array.isArray(bank.groups)&&bank.groups.length===19&&Array.isArray(bank.diagrams)&&bank.groups.every((g,i)=>
         g.number===i+1&&g.part===(i<12?1:2)&&Array.isArray(g.tasks)&&g.tasks.length>0&&g.tasks.every(t=>Array.isArray(t)&&t.length===3&&typeof t[0]==='string'&&typeof t[1]==='string'&&Number.isInteger(t[2])&&t[2]>=-1&&t[2]<bank.diagrams.length));}
     function clearTypeset(root){try{window.MathJax?.typesetClear?.([root]);}catch(e){}}
-    async function typeset(root){try{if(window.MathJax?.startup?.promise)await window.MathJax.startup.promise;if(window.MathJax?.typesetPromise)await window.MathJax.typesetPromise([root]);}catch(e){console.warn('MathJax:',e);}}
+    async function typeset(root){if(window.MathJax?.startup?.promise)await window.MathJax.startup.promise;if(typeof window.MathJax?.typesetPromise!=='function')throw Error('Не загрузился модуль математических формул. Обновите страницу.');await window.MathJax.typesetPromise([root]);if(root.querySelector('mjx-merror'))throw Error('Не удалось отобразить математические формулы.');}
     function drawTasks(items){
         const frag=document.createDocumentFragment();
         for(const {group,task} of items){
@@ -85,6 +85,28 @@
         for(const item of root.children){
             if(item.classList.contains('part-note'))continue;
             const node=item.cloneNode(true);
+            // Preserve glyph positions by letting the browser render a standalone SVG.
+            const sources=[...item.querySelectorAll('mjx-container')];
+            [...node.querySelectorAll('mjx-container')].forEach((math,i)=>{
+                const original=sources[i],svg=original?.querySelector('svg');
+                if(!svg)return;
+                const copy=svg.cloneNode(true);
+                const rect=svg.getBoundingClientRect();
+                const vb=svg.viewBox.baseVal;
+                const em=parseFloat(getComputedStyle(original).fontSize)||16;
+                const ex=em*.442;
+                const measure=(name,fallback)=>{const a=svg.getAttribute(name)||'';return a.endsWith('ex')?parseFloat(a)*ex:fallback;};
+                const w=rect.width||measure('width',Math.max(1,vb.width/1000*em));
+                const h=rect.height||measure('height',Math.max(1,vb.height/1000*em));
+                copy.setAttribute('xmlns','http://www.w3.org/2000/svg');
+                copy.setAttribute('width',String(w));copy.setAttribute('height',String(h));
+                copy.setAttribute('color','#111');copy.style.color='#111';
+                const img=document.createElement('img');img.className='free-print-math';
+                img.alt='';img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(copy));
+                const display=original.getAttribute('display')==='true';
+                img.style.cssText='width:'+w+'px!important;height:'+h+'px!important;max-width:100%!important;max-height:none!important;object-fit:contain!important;margin:'+(display?'4px auto':'0')+'!important;display:'+(display?'block':'inline-block')+'!important;vertical-align:'+(svg.style.verticalAlign||'middle')+'!important;';
+                math.replaceWith(img);
+            });
             node.querySelectorAll('.free-draft,.manual-answer,.answer-entry,.print-answer,button,input,textarea').forEach(x=>x.remove());
             if(!node.matches('h3'))node.classList.add('task-print-block');
             blocks.push(node.outerHTML);
@@ -98,7 +120,7 @@
             main.print-page{margin:0;max-width:none}.print-header{text-align:center;font-size:15pt;font-weight:600;border-bottom:1px solid #aaa;padding-bottom:3mm;margin-bottom:3mm}
             .answer-row{display:flex;gap:3mm;align-items:baseline;padding:2mm 0;border-bottom:1px solid #ddd;font:11pt/1.35 Arial,sans-serif;color:#111}.answer-num{min-width:7mm;color:#111}.answer-value{color:#111;min-width:0}
             .task-print-block{break-inside:avoid}.task-text mjx-container,.answer-value mjx-container{overflow:visible!important}.task-text mjx-container svg,.answer-value mjx-container svg{max-width:none}
-            </style></head><body><main class="print-page"><header class="print-header">ЕГЭ. Профильная математика — `+(keys?'ответы к варианту':'вариант')+'</header>'+blocks.join('')+'</main>'+footer+'</body></html>';
+            </style></head><body data-free-pdf="1"><main class="print-page"><header class="print-header">ЕГЭ. Профильная математика — `+(keys?'ответы к варианту':'вариант')+'</header>'+blocks.join('')+'</main>'+footer+'</body></html>';
     }
     async function exportPdf(keys){
         if(generating||exporting||!selected.length||examActive)return;
@@ -107,7 +129,7 @@
             clearError();if(typeof window.egeDownloadReadyPrintPdf!=='function')throw Error('Модуль PDF не загрузился. Обновите страницу.');
             if(!window.MathJax?.typesetPromise)throw Error('Дождитесь загрузки математических формул.');
             if(keys){drawAnswers();answers.hidden=false;answers.style.cssText='position:absolute;left:-10000px;top:0;width:700px;visibility:hidden';await typeset(answersList);}
-            else{await typeset(tasksEl);}
+            else if(!tasksEl.querySelector('mjx-container')){await typeset(tasksEl);}
             const root=keys?answersList:tasksEl;
             if(root.querySelector('mjx-merror'))throw Error('Не удалось отобразить математические формулы.');
             await window.egeDownloadReadyPrintPdf(printableHTML(keys),keys?'ЕГЭ_профиль_ответы.pdf':'ЕГЭ_профиль_вариант.pdf');
