@@ -13,7 +13,7 @@ for(const tid of w.egeExamStructure.activeTaskIds){
  const data=w.database[tid];if(!data||!data.prototypes)throw Error('Missing '+tid);
  const n=Number(tid.slice(4));
  const protos=data.prototypes.map((p,pi)=>({pi,tasks:rank(tid+':'+pi,p.tasks.map((t,ti)=>({t,ti,svg:t.svg_code||p.svg_code||''})).filter(x=>x.t&&typeof x.t.text==='string'&&x.t.text.trim()&&x.t.answer!=null))})).filter(x=>x.tasks.length);
- const full=protos.reduce((a,x)=>a+x.tasks.length,0);const target=Math.max(1,Math.ceil(full*.2));fullCount+=full;
+ const full=protos.reduce((a,x)=>a+x.tasks.length,0);const target=Math.max(1,Math.ceil(full*.3));fullCount+=full;
  const pool=rank(tid,protos), selected=[];
  for(let i=0;selected.length<target;i++){let found=0;for(const p of pool){const entry=p.tasks[i];if(!entry)continue;found++;selected.push(entry);if(selected.length>=target)break;}if(!found)break;}
  if(!selected.length)throw Error('Empty free task '+tid);

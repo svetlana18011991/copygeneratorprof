@@ -3,18 +3,18 @@
     const el = id => document.getElementById(id);
     const bank = window.EGE_FREE_BANK;
     const generateButton=el('generateFree'),anotherButton=el('generateAnother');
-    const answerButtons=[el('topAnswers'),el('bottomAnswers')];
+    const interactiveBtn=el('topInteractive'), answerButtons=[interactiveBtn];
     const paper=el('freePaper'),tasksEl=el('freeTasks'),answers=el('freeAnswers'),answersList=el('answerList');
     const checkButton=el('checkFree'), printButtons=[el('topPrint'),el('bottomPrint')], results=el('freeResults');
     const last=new Map();
-    let selected=[],generating=false,examActive=false,examDeadline=0,examInterval=0,examFinished=false;
-    const modes=[...document.querySelectorAll('[name="freeMode"]')], examBtn=el('startExam'), keyButtons=[el('printKeys'),el('copyKeys')];
+    let selected=[],generating=false,examActive=false,examDeadline=0,examInterval=0,examFinished=false,exporting=false;
+    const modes=[...document.querySelectorAll('[name="freeMode"]')], examBtn=el('startExam'), keyButtons=[el('printKeys')];
     const topics=['','Планиметрия','Векторы','Стереометрия','Определение вероятности','Теоремы о вероятностях событий','Простейшие уравнения','Значение выражения','Производная и её график','Задачи с прикладным содержанием','Текстовые задачи','Графики функций','Исследование функций'];
     const mode=()=>modes.find(x=>x.checked)?.value||'full';
     function setExamControls(active){for(const b of [...answerButtons,...printButtons,...keyButtons])b.disabled=active;for(const b of modes)b.disabled=active;generateButton.disabled=anotherButton.disabled=active;examBtn.textContent=active?'Завершить пробный экзамен':'Пробный экзамен · 3 ч 55 мин';checkButton.textContent=active?'Завершить экзамен и проверить':'Проверить ответы';el('examNote').hidden=!active;}
     function stopExam(){examActive=false;examFinished=true;clearInterval(examInterval);examInterval=0;setExamControls(false);el('examTimer').textContent='Пробный экзамен завершён';for(const input of tasksEl.querySelectorAll('input'))input.readOnly=true;check();}
     function tick(){if(!examActive)return;const left=Math.max(0,Math.ceil((examDeadline-Date.now())/1000));const t=[Math.floor(left/3600),Math.floor(left/60)%60,left%60].map(x=>String(x).padStart(2,'0')).join(':');el('examTimer').textContent='Осталось: '+t;if(!left)stopExam();}
-    async function beginExam(){if(generating)return;if(examActive){if(confirm('Завершить экзамен и проверить ответы?'))stopExam();return;}if(!confirm('Начать новый полный вариант на 3 часа 55 минут? Текущий вариант будет заменён.'))return;modes.find(x=>x.value==='full').checked=true;await generate(true);if(!selected.length||paper.hidden)return;examActive=true;examDeadline=Date.now()+235*60*1000;setExamControls(true);el('examTimer').hidden=false;tick();examInterval=setInterval(tick,250);}
+    async function beginExam(){if(generating||exporting)return;if(examActive){if(confirm('Завершить экзамен и проверить ответы?'))stopExam();return;}if(!confirm('Начать новый полный вариант на 3 часа 55 минут? Текущий вариант будет заменён.'))return;modes.find(x=>x.value==='full').checked=true;await generate(true);if(!selected.length||paper.hidden)return;setInteractive(true);examActive=true;examDeadline=Date.now()+235*60*1000;setExamControls(true);el('examTimer').hidden=false;tick();examInterval=setInterval(tick,250);}
     window.addEventListener('beforeunload',e=>{if(examActive){e.preventDefault();e.returnValue='';}});
     window.addEventListener('afterprint',()=>document.body.classList.remove('print-keys'));
     function showError(message){el('freeError').textContent=message;el('freeError').hidden=false;}
@@ -57,9 +57,9 @@
         const num=document.createElement('div');num.className='answer-num';num.textContent=group.number+'.';
         const value=document.createElement('div');value.className='answer-value';value.innerHTML=mathHTML(task[1]);row.append(num,value);frag.append(row);
     }answersList.replaceChildren(frag);}
-    function hideAnswers(){clearTypeset(answersList);answersList.replaceChildren();answers.hidden=true;for(const b of answerButtons){b.textContent='Показать ответы';b.setAttribute('aria-expanded','false');}}
-    async function toggleAnswers(){if(!selected.length||generating||examActive)return;if(!answers.hidden){hideAnswers();return;}
-        drawAnswers();answers.hidden=false;for(const b of answerButtons){b.textContent='Скрыть ответы';b.setAttribute('aria-expanded','true');}await typeset(answersList);answers.scrollIntoView({behavior:'smooth',block:'start'});}
+    function hideAnswers(){clearTypeset(answersList);answersList.replaceChildren();answers.hidden=true;}
+    function setInteractive(active){paper.classList.toggle('interactive',active);interactiveBtn.setAttribute('aria-pressed',String(active));checkButton.hidden=!active;if(!active)results.hidden=true;}
+    function openInteractive(){if(!selected.length||generating||exporting||examActive)return;setInteractive(true);paper.scrollIntoView({behavior:'smooth',block:'start'});}
     function normalize(value){const s=String(value).trim().replace(/\u2212/g,'-').replace(',','.');return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s)&&Number.isFinite(Number(s))?Number(s):s;}
     function check(){if(generating||!selected.length||examActive)return;const lists={correct:[],wrong:[],empty:[],manual:[]}, statuses=[];
         for(const {group,task} of selected){const n=group.number;if(group.part!==1){lists.manual.push(n);statuses.push({n,status:'manual'});continue;}const input=el('free-answer-'+n),feedback=input.nextElementSibling;const status=!input.value.trim()?'empty':normalize(input.value)===normalize(task[1])?'correct':'wrong';lists[status].push(n);statuses.push({n,status});input.dataset.status=feedback.dataset.status=status;feedback.textContent={correct:'✓ Верно',wrong:'✗ Неверно',empty:'Не решено'}[status];}
@@ -68,21 +68,55 @@
         for(const [key,label] of Object.entries(names)){if(key==='manual'&&!lists.manual.length||key!=='manual'&&!total)continue;const p=document.createElement('p');p.textContent=label+': '+(lists[key].join(', ')||'—');results.append(p);}
         const missed=statuses.filter(x=>x.status==='wrong'||x.status==='empty');if(missed.length){const h=document.createElement('h3');h.textContent='Рекомендуем повторить';h.style.marginTop='16px';results.append(h);const ul=document.createElement('ul');ul.className='diag-topics';for(const {n,status} of missed){const li=document.createElement('li');li.textContent='№ '+n+' — '+topics[n]+(status==='empty'?' (нет ответа)':' (ошибка)');ul.append(li);}results.append(ul);}else if(total){const p=document.createElement('p');p.textContent='Все проверяемые задания решены верно!';results.append(p);}
         if(lists.manual.length){const note=document.createElement('p');note.textContent='Вторая часть проверяется по полному решению. Автоматическая оценка не выставляется.';results.append(note);}results.hidden=false;results.scrollIntoView({behavior:'smooth',block:'nearest'});}
-    async function printKeys(){if(examActive||generating||!selected.length)return;const wasHidden=answers.hidden;try{clearTypeset(answersList);drawAnswers();answers.hidden=false;await typeset(answersList);if(!window.MathJax?.typesetPromise||answersList.querySelector('mjx-merror')){showError('Дождитесь загрузки формул перед печатью ответов.');return;}document.body.classList.add('print-keys');window.print();}finally{document.body.classList.remove('print-keys');if(wasHidden){hideAnswers();}}}
-    async function copyKeys(){if(examActive||generating||!selected.length)return;const text=selected.map(({group,task})=>{const d=document.createElement('div');d.innerHTML=mathHTML(task[1]);return group.number+'. '+d.textContent;}).join('\n');try{await navigator.clipboard.writeText(text);el('variantStatus').textContent='Ответы скопированы.';}catch(e){const d=document.createElement('textarea');d.value=text;d.readOnly=true;d.style.cssText='width:100%;min-height:100px';results.replaceChildren(d);results.hidden=false;d.select();try{document.execCommand('copy');}catch(e){}el('variantStatus').textContent='Ответы готовы для копирования.';}}
-    async function printVariant(){if(generating||!selected.length||examActive)return;document.body.classList.remove('print-keys');for(const b of printButtons)b.disabled=true;try{if(window.MathJax?.startup?.promise)await window.MathJax.startup.promise;await Promise.all(Array.from(tasksEl.querySelectorAll('img'),img=>img.decode?.().catch(()=>{})||Promise.resolve()));if(document.fonts?.ready)await document.fonts.ready;if(!window.MathJax?.typesetPromise){showError('Не удалось загрузить математические формулы. Обновите страницу перед сохранением PDF.');return;}if(tasksEl.querySelector('mjx-merror')||Array.from(tasksEl.querySelectorAll('mjx-container')).length===0&&/\$|\\\(/.test(tasksEl.textContent)){showError('Проверьте загрузку математических формул перед печатью.');return;}clearError();window.print();}catch(e){showError('Не удалось подготовить PDF. Попробуйте обновить страницу.');}finally{for(const b of printButtons)b.disabled=false;}}
-    async function generate(forceFull=false){if(generating||examActive)return;examFinished=false;el('examTimer').hidden=true;if(!validBank()){showError('Не удалось загрузить бесплатный банк заданий. Обновите страницу.');return;}
+    // Build a static, printable copy of the current variant. Never export the interactive controls.
+    function printableHTML(keys){
+        const blocks=[];
+        const root=keys?answersList:tasksEl;
+        for(const item of root.children){
+            if(item.classList.contains('part-note'))continue;
+            const node=item.cloneNode(true);
+            node.querySelectorAll('.answer-entry,.print-answer,button,input,textarea').forEach(x=>x.remove());
+            if(!node.matches('h3'))node.classList.add('task-print-block');
+            blocks.push(node.outerHTML);
+        }
+        const styles=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n');
+        const qr=styles.match(/data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+/);
+        const footer='<div id="print-footer-fixed">Шкатулка математических интерактивов · <a href="https://prof.sistema-math.ru/">prof.sistema-math.ru</a>'+(qr?'<img alt="QR" style="position:absolute;right:0;bottom:0;width:10mm;height:10mm" src="'+qr[0]+'">':'')+'</div>';
+        const base=document.createElement('base');base.href=location.href;
+        return '<!doctype html><html lang="ru"><head><meta charset="utf-8">'+base.outerHTML+'<style>'+styles+`
+            :root{color-scheme:light}html,body{background:#fff;color:#111;font:11pt/1.35 Arial,sans-serif;margin:0;padding:0;min-height:0}
+            main.print-page{margin:0;max-width:none}.print-header{text-align:center;font-size:15pt;font-weight:600;border-bottom:1px solid #aaa;padding-bottom:3mm;margin-bottom:3mm}
+            .answer-row{display:flex;gap:3mm;align-items:baseline;padding:2mm 0;border-bottom:1px solid #ddd;font:11pt/1.35 Arial,sans-serif;color:#111}.answer-num{min-width:7mm;color:#111}.answer-value{color:#111;min-width:0}
+            .task-print-block{break-inside:avoid}.task-text mjx-container,.answer-value mjx-container{overflow:visible!important}.task-text mjx-container svg,.answer-value mjx-container svg{max-width:none}
+            </style></head><body><main class="print-page"><header class="print-header">ЕГЭ. Профильная математика — `+(keys?'ответы к варианту':'вариант')+'</header>'+blocks.join('')+'</main>'+footer+'</body></html>';
+    }
+    async function exportPdf(keys){
+        if(generating||exporting||!selected.length||examActive)return;
+        exporting=true;const controls=[generateButton,anotherButton,interactiveBtn,examBtn,...printButtons,...keyButtons,...modes];const states=controls.map(b=>b.disabled);controls.forEach(b=>b.disabled=true);
+        try{
+            clearError();if(typeof window.egeDownloadReadyPrintPdf!=='function')throw Error('Модуль PDF не загрузился. Обновите страницу.');
+            if(!window.MathJax?.typesetPromise)throw Error('Дождитесь загрузки математических формул.');
+            if(keys){drawAnswers();answers.hidden=false;answers.style.cssText='position:absolute;left:-10000px;top:0;width:700px;visibility:hidden';await typeset(answersList);}
+            else{await typeset(tasksEl);}
+            const root=keys?answersList:tasksEl;
+            if(root.querySelector('mjx-merror'))throw Error('Не удалось отобразить математические формулы.');
+            await window.egeDownloadReadyPrintPdf(printableHTML(keys),keys?'ЕГЭ_профиль_ответы.pdf':'ЕГЭ_профиль_вариант.pdf');
+        }catch(e){showError(e.message||'Не удалось создать PDF.');}
+        finally{if(keys){answers.style.cssText='';hideAnswers();}exporting=false;controls.forEach((b,i)=>b.disabled=states[i]);}
+    }
+    const printKeys=()=>exportPdf(true),printVariant=()=>exportPdf(false);
+    async function generate(forceFull=false){if(generating||exporting||examActive)return;examFinished=false;el('examTimer').hidden=true;if(!validBank()){showError('Не удалось загрузить бесплатный банк заданий. Обновите страницу.');return;}
         generating=true;generateButton.disabled=anotherButton.disabled=true;for(const b of answerButtons)b.disabled=true;
-        clearError();hideAnswers();results.hidden=true;results.replaceChildren();
+        clearError();hideAnswers();setInteractive(false);results.hidden=true;results.replaceChildren();
         try{
             selected=bank.groups.filter(g=>forceFull===true||mode()==='full'||(mode()==='first'?g.part===1:g.part===2)).map(group=>{const n=group.tasks.length,prev=last.get(group.number);let i=n>1&&Number.isInteger(prev)?(prev+1+Math.floor(Math.random()*(n-1)))%n:Math.floor(Math.random()*n);last.set(group.number,i);return {group,task:group.tasks[i]};});
-            el('variantTitle').textContent='Вариант';clearTypeset(tasksEl);drawTasks(selected);paper.hidden=false;el('topAnswers').hidden=false;el('topPrint').hidden=false;
+            el('variantTitle').textContent='Вариант';clearTypeset(tasksEl);drawTasks(selected);paper.hidden=false;interactiveBtn.hidden=false;el('topPrint').hidden=false;
             generateButton.textContent='Сгенерировать новый вариант';el('variantStatus').textContent='Готово: '+selected.length+' заданий.';for(const b of keyButtons)b.hidden=false;checkButton.textContent=selected.some(x=>x.group.part===1)?'Проверить ответы':'Результаты и ручная проверка';
             await typeset(tasksEl);paper.scrollIntoView({behavior:'smooth',block:'start'});
-        }catch(e){console.error(e);selected=[];paper.hidden=true;for(const b of keyButtons)b.hidden=true;el('topAnswers').hidden=true;el('topPrint').hidden=true;showError('Не удалось сформировать вариант. Попробуйте ещё раз.');}
+        }catch(e){console.error(e);selected=[];paper.hidden=true;for(const b of keyButtons)b.hidden=true;interactiveBtn.hidden=true;el('topPrint').hidden=true;showError('Не удалось сформировать вариант. Попробуйте ещё раз.');}
         finally{generating=false;generateButton.disabled=anotherButton.disabled=false;for(const b of answerButtons)b.disabled=false;}
     }
-    generateButton.addEventListener('click',generate);anotherButton.addEventListener('click',generate);for(const b of answerButtons)b.addEventListener('click',toggleAnswers);
-    checkButton.addEventListener('click',()=>{if(examActive){if(confirm('Завершить экзамен и проверить ответы?'))stopExam();}else check();});examBtn.addEventListener('click',beginExam);el('printKeys').addEventListener('click',printKeys);el('copyKeys').addEventListener('click',copyKeys);for(const b of printButtons)b.addEventListener('click',printVariant);
+    generateButton.addEventListener('click',generate);anotherButton.addEventListener('click',generate);interactiveBtn.addEventListener('click',openInteractive);
+    checkButton.addEventListener('click',()=>{if(examActive){if(confirm('Завершить экзамен и проверить ответы?'))stopExam();}else check();});examBtn.addEventListener('click',beginExam);el('printKeys').addEventListener('click',printKeys);for(const b of printButtons)b.addEventListener('click',printVariant);
     if(!validBank()){generateButton.disabled=true;showError('Бесплатный банк не загрузился. Обновите страницу.');}
 })();
