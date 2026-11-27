@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build the published site and immutable, deduplicated student snapshots.
 No commits are created. Only the Pages artifact is rebuilt.
+Recovery publication: use a fresh workflow run after duplicate Pages artifacts.
 """
 import argparse, hashlib, json, os, re, shutil, subprocess, time, urllib.parse, urllib.request
 from pathlib import Path
