@@ -353,17 +353,6 @@
                 const rightContent = columns[1].querySelector('.ege-exam-column-content');
                 if (leftContent && rightContent) {
                     const leftUnits = [...leftContent.children].filter(node => !node.classList.contains('ege-exam-variant-banner'));
-                    if (!document.body.classList.contains('ege-with-fields')) {
-                        while (leftUnits.length > 1 && leftContent.scrollHeight > rightContent.scrollHeight) {
-                            const move = leftUnits[leftUnits.length-1];
-                            const before = Math.abs(leftContent.scrollHeight-rightContent.scrollHeight);
-                            rightContent.prepend(move);
-                            const after = Math.abs(leftContent.scrollHeight-rightContent.scrollHeight);
-                            if (after >= before || rightContent.scrollHeight > columns[1].clientHeight - 2) {leftContent.appendChild(move);break;}
-                            leftUnits.pop();
-                        }
-                        return;
-                    }
                     if (!rightContent.children.length && leftUnits.length > 1) {
                         while (leftContent.scrollHeight > columns[0].clientHeight * 0.62 && leftUnits.length > 1) {
                             const move = leftContent.lastElementChild;
@@ -405,46 +394,6 @@
 
         const allRoots = [...document.querySelectorAll('.ege-flow-page')];
         allRoots.forEach(root => {
-            // Compact mode: measure the actual available page rectangle, not
-            // the grid item's transient height while its row is being sized.
-            if (document.body.classList.contains('ege-compact')) {
-                const original = [...root.querySelectorAll('.ege-exam-column-content')];
-                const units = original.flatMap(c=>[...c.children]);
-                original.forEach(c=>c.replaceChildren());
-                const template=root.cloneNode(true);
-                let page=root, pos=0;
-                while(pos<units.length){
-                    const columns=[...page.querySelectorAll('.ege-exam-column')];
-                    const contents=columns.map(c=>c.querySelector('.ege-exam-column-content'));
-                    const grid=page.querySelector('.ege-exam-columns');
-                    const limit=Math.floor(page.querySelector('.ege-exam-footer').getBoundingClientRect().top-grid.getBoundingClientRect().top-8);
-                    if(limit<100)throw Error('Недоступна область печати');
-                    grid.style.setProperty('height',limit+'px','important');
-                    grid.style.setProperty('flex','0 0 '+limit+'px','important');
-                    grid.style.setProperty('grid-template-rows','minmax(0,1fr)','important');
-                    const height=c=>Math.max(c.scrollHeight,Math.ceil(c.getBoundingClientRect().height));
-                    const from=pos;
-                    for(const content of contents){
-                        while(pos<units.length){
-                            const unit=units[pos];content.append(unit);
-                            if(height(content)>limit-2){unit.remove();break;}
-                            pos++;
-                        }
-                    }
-                    if(pos===from){
-                        const unit=units[pos++];contents[0].append(unit);
-                        const inner=unit.querySelector('.ege-exam-task');
-                        if(inner)for(const scale of [.95,.9,.85,.8,.75]){
-                            if(height(contents[0])<=limit-2)break;
-                            inner.style.setProperty('--ege-task-font',10.6*scale+'pt');
-                            inner.style.setProperty('--ege-img-height',32*scale+'mm');
-                        }
-                    }
-                    page.classList.remove('ege-flow-page');
-                    if(pos<units.length)page=relocate(page,template);
-                }
-                return;
-            }
             const first = root.querySelector('.ege-exam-column-content');
             if (!first) return;
             const units = [...first.children];
@@ -455,7 +404,9 @@
             const getColumns = () => [...page.querySelectorAll('.ege-exam-column')];
             const getContent = () => getColumns()[columnIndex].querySelector('.ege-exam-column-content');
             function fits() {
-                return getContent().scrollHeight <= getColumns()[columnIndex].clientHeight - 2;
+                const column=getColumns()[columnIndex];
+                const available=page.querySelector('.ege-exam-footer').getBoundingClientRect().top-column.getBoundingClientRect().top-8;
+                return getContent().scrollHeight <= available;
             }
             function advance() {
                 if (columnIndex === 0) columnIndex = 1;
@@ -552,18 +503,17 @@
             .ege-exam-task .task-print-answer{font-size:8.6pt;margin:.8mm 0 0!important;color:#444!important;}
             .ege-exam-task .task-print-img{flex:0 0 28%;width:28%;max-width:40mm;min-width:0;display:block;overflow:visible;}
             .ege-exam-task .task-print-img img,.ege-exam-task .task-print-img svg{display:block;width:100%;height:auto;max-width:100%;max-height:var(--ege-img-height,32mm);object-fit:contain;overflow:visible;}
-            .ege-exam-task .task-print-text img,.ege-exam-task .task-print-text svg{display:block;max-width:100%!important;max-height:var(--ege-img-height,32mm)!important;width:auto!important;height:auto!important;object-fit:contain;margin:.8mm auto;overflow:visible;}
-            .ege-exam-task img,.ege-exam-task svg{max-width:100%;}
+            .ege-exam-task .task-print-text img,.ege-exam-task .task-print-text svg:not(mjx-container svg){display:block;max-width:100%!important;max-height:var(--ege-img-height,32mm)!important;width:auto!important;height:auto!important;object-fit:contain;margin:.8mm auto;overflow:visible;}
+            .ege-exam-task img,.ege-exam-task svg:not(mjx-container svg){max-width:100%;}
+            mjx-assistive-mml{display:none!important;}
+            .ege-exam-task mjx-container[display="true"]{margin:0.8em 0!important;}
+            .ege-exam-task mjx-container svg{display:inline-block!important;max-width:none!important;max-height:none!important;margin:0!important;}
             .ege-exam-task .sticker-print{position:static!important;transform:none!important;flex:0 0 18mm!important;width:18mm!important;max-width:18mm!important;min-width:0!important;margin:0!important;}
             .ege-exam-task .sticker-print img{width:100%;max-height:17mm;object-fit:contain;}
             .ege-exam-task .sticker-print div{font-size:6.5pt!important;line-height:1.04!important;}
             .ege-exam-task table{font-size:8.5pt;border-collapse:collapse;max-width:100%;}
             .ege-exam-task td,.ege-exam-task th{padding:.6mm;border:1px solid #777;}
             .ege-exam-task mjx-container{max-width:100%;font-size:97%!important;}
-            .ege-compact .ege-exam-task mjx-container[display="true"]{margin:3mm 0!important;}
-            .ege-compact .ege-exam-task .task-print-text p{margin:0 0 .65mm;}
-            .ege-compact .ege-exam-unit{margin-bottom:2mm;}
-            .ege-compact .ege-exam-task .task-print-text > div{margin-block:1mm;}
             /* Надёжная векторная клетка 5 × 5 мм — SVG находится в исходной HTML-разметке. */
             .ege-exam-grid{position:relative;display:block;box-sizing:border-box;min-width:0;overflow:hidden;border:1px solid #9bc2df;border-radius:2px;margin:2.2mm 0 0 7mm;background:white;}
             .ege-exam-grid > svg.ege-grid-art{position:absolute;inset:0;display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;overflow:hidden!important;}
