@@ -121,6 +121,13 @@
         throw new Error('Библиотеки PDF не загрузились');
       // Override the generated document's automatic browser printing before its scripts run.
       const inject = '<script>window.print=function(){window.__egePDFReady=true;};<\\/script>'.replace('<\\/script>', '</script>');
+      // Render print math using path-based SVG, not CHTML webfont glyphs.
+      // The local bundle is already shared with the free generator.
+      html = html.replace(/https?:\/\/[^"'\s<>]+\/tex-mml-chtml\.js(?:\?[^"'\s<>]*)?/gi, new URL('mathjax-tex-mml-svg.js?v=3.2.2', libraryBase).href);
+      html = html.replace(/chtml\s*:\s*\{adaptiveCSS\s*:\s*false\}/g,"svg:{fontCache:'local'}");
+      // Set SVG cache even for templates without an explicit output configuration.
+      const mathConfig = '<script>if(window.MathJax&&!window.MathJax.startup?.promise){window.MathJax.svg=Object.assign({},window.MathJax.svg,{fontCache:"local"});}</'+'script>';
+      html = html.replace(/(<script\b[^>]*\bsrc=["'][^"']*mathjax-tex-mml-svg\.js[^"']*["'][^>]*>)/gi,mathConfig+'$1');
       const prepared = html.replace(/<\/head\s*>/i, inject + '<script>document.addEventListener("DOMContentLoaded",function(){(' + forcePrintRules.toString() + ')(document);});</' + 'script></head>');
       frame = document.createElement('iframe');
       frame.title = 'Подготовка PDF';
@@ -142,11 +149,34 @@
         if (!frame.contentWindow || !frame.contentWindow.__egePDFReady)
           throw new Error('Не завершена компоновка печатного варианта. PDF не сохранён, чтобы не потерять задания.');
       }
-      if (html.includes('tex-mml-chtml.js') && !frame.contentWindow.MathJax?.startup?.promise) throw new Error('Не загрузился MathJax. Проверьте интернет.');
+      if (html.includes('mathjax-tex-mml-svg.js') && !frame.contentWindow.MathJax?.startup?.promise) throw new Error('Не загрузился MathJax. Проверьте интернет.');
       if (frame.contentWindow.MathJax?.startup?.promise) await frame.contentWindow.MathJax.startup.promise;
-      await waitAssets(doc);
       forcePrintRules(doc);
-      await pause(150);
+      // Freeze math into independent SVG images before rasterizing. Preserve
+      // the original container and baseline geometry to keep the paginator valid.
+      const mathImages=[];
+      for(const container of doc.querySelectorAll('mjx-container')) {
+        const svg=container.querySelector('svg');
+        if(!svg) {
+          if(container.querySelector('mjx-math'))throw new Error('Формула не преобразована в SVG. PDF не сохранён.');
+          continue;
+        }
+        const r=svg.getBoundingClientRect();
+        if(!r.width||!r.height)continue;
+        const copy=svg.cloneNode(true);
+        const color=doc.defaultView.getComputedStyle(svg).color;
+        copy.setAttribute('xmlns','http://www.w3.org/2000/svg');
+        copy.setAttribute('width',String(r.width));copy.setAttribute('height',String(r.height));
+        copy.style.cssText='color:'+color+';overflow:visible;';
+        // MathJax paths use currentColor and local glyph references.
+        const img=doc.createElement('img');
+        img.alt='';img.className='ege-pdf-math';
+        img.style.cssText='display:inline-block!important;width:'+r.width+'px!important;height:'+r.height+'px!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;vertical-align:'+doc.defaultView.getComputedStyle(svg).verticalAlign+'!important;object-fit:contain!important;';
+        img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(copy));
+        svg.replaceWith(img);
+        mathImages.push(img);
+      }
+      await waitAssets(doc);
       let pages = [...doc.querySelectorAll('.ege-exam-page')];
       let landscape = pages.length > 0;
       const fullExam = landscape;
@@ -215,13 +245,14 @@
         indicator.textContent = 'Готовлю PDF: страница ' + (n + 1) + ' из ' + pages.length;
         if (n) pdf.addPage('a4', landscape?'landscape':'portrait');
         const canvas = await window.html2canvas(pages[n], {
-          backgroundColor:'#ffffff', scale:doc.body.dataset.freePdf === '1' ? 2.4 : 3.1, useCORS:true, allowTaint:false,
+          backgroundColor:'#ffffff', scale:2.4, useCORS:true, allowTaint:false,
           logging:false, scrollX:0, scrollY:0, windowWidth:1200, windowHeight:900
         });
         // Each canvas is one paper page, not a long raster split across page boundaries.
         const x = fullExam ? 10 : 0, y = fullExam ? 9 : 0;
         const w = fullExam ? 277 : paperW, h = fullExam ? 181 : paperH;
-        pdf.addImage(canvas.toDataURL('image/jpeg', 0.93), 'JPEG', x, y, w, h, undefined, 'FAST');
+        const jpeg = await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Не удалось закодировать страницу PDF')),'image/jpeg',0.93));
+        pdf.addImage(new Uint8Array(await jpeg.arrayBuffer()), 'JPEG', x, y, w, h, undefined, 'FAST');
         const bounds = pages[n].getBoundingClientRect();
         for (const link of pages[n].querySelectorAll('a[href]')) {
           if (!/^https?:\/\//i.test(link.href)) continue;
