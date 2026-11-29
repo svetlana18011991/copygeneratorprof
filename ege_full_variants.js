@@ -353,6 +353,17 @@
                 const rightContent = columns[1].querySelector('.ege-exam-column-content');
                 if (leftContent && rightContent) {
                     const leftUnits = [...leftContent.children].filter(node => !node.classList.contains('ege-exam-variant-banner'));
+                    if (!document.body.classList.contains('ege-with-fields')) {
+                        while (leftUnits.length > 1 && leftContent.scrollHeight > rightContent.scrollHeight) {
+                            const move = leftUnits[leftUnits.length-1];
+                            const before = Math.abs(leftContent.scrollHeight-rightContent.scrollHeight);
+                            rightContent.prepend(move);
+                            const after = Math.abs(leftContent.scrollHeight-rightContent.scrollHeight);
+                            if (after >= before || rightContent.scrollHeight > columns[1].clientHeight - 2) {leftContent.appendChild(move);break;}
+                            leftUnits.pop();
+                        }
+                        return;
+                    }
                     if (!rightContent.children.length && leftUnits.length > 1) {
                         while (leftContent.scrollHeight > columns[0].clientHeight * 0.62 && leftUnits.length > 1) {
                             const move = leftContent.lastElementChild;
@@ -509,6 +520,10 @@
             .ege-exam-task table{font-size:8.5pt;border-collapse:collapse;max-width:100%;}
             .ege-exam-task td,.ege-exam-task th{padding:.6mm;border:1px solid #777;}
             .ege-exam-task mjx-container{max-width:100%;font-size:97%!important;}
+            .ege-compact .ege-exam-task mjx-container[display="true"]{margin:3mm 0!important;}
+            .ege-compact .ege-exam-task .task-print-text p{margin:0 0 .65mm;}
+            .ege-compact .ege-exam-unit{margin-bottom:2mm;}
+            .ege-compact .ege-exam-task .task-print-text > div{margin-block:1mm;}
             /* Надёжная векторная клетка 5 × 5 мм — SVG находится в исходной HTML-разметке. */
             .ege-exam-grid{position:relative;display:block;box-sizing:border-box;min-width:0;overflow:hidden;border:1px solid #9bc2df;border-radius:2px;margin:2.2mm 0 0 7mm;background:white;}
             .ege-exam-grid > svg.ege-grid-art{position:absolute;inset:0;display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;overflow:hidden!important;}
