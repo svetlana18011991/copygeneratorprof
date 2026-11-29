@@ -405,6 +405,46 @@
 
         const allRoots = [...document.querySelectorAll('.ege-flow-page')];
         allRoots.forEach(root => {
+            // Compact mode: measure the actual available page rectangle, not
+            // the grid item's transient height while its row is being sized.
+            if (document.body.classList.contains('ege-compact')) {
+                const original = [...root.querySelectorAll('.ege-exam-column-content')];
+                const units = original.flatMap(c=>[...c.children]);
+                original.forEach(c=>c.replaceChildren());
+                const template=root.cloneNode(true);
+                let page=root, pos=0;
+                while(pos<units.length){
+                    const columns=[...page.querySelectorAll('.ege-exam-column')];
+                    const contents=columns.map(c=>c.querySelector('.ege-exam-column-content'));
+                    const grid=page.querySelector('.ege-exam-columns');
+                    const limit=Math.floor(page.querySelector('.ege-exam-footer').getBoundingClientRect().top-grid.getBoundingClientRect().top-8);
+                    if(limit<100)throw Error('Недоступна область печати');
+                    grid.style.setProperty('height',limit+'px','important');
+                    grid.style.setProperty('flex','0 0 '+limit+'px','important');
+                    grid.style.setProperty('grid-template-rows','minmax(0,1fr)','important');
+                    const height=c=>Math.max(c.scrollHeight,Math.ceil(c.getBoundingClientRect().height));
+                    const from=pos;
+                    for(const content of contents){
+                        while(pos<units.length){
+                            const unit=units[pos];content.append(unit);
+                            if(height(content)>limit-2){unit.remove();break;}
+                            pos++;
+                        }
+                    }
+                    if(pos===from){
+                        const unit=units[pos++];contents[0].append(unit);
+                        const inner=unit.querySelector('.ege-exam-task');
+                        if(inner)for(const scale of [.95,.9,.85,.8,.75]){
+                            if(height(contents[0])<=limit-2)break;
+                            inner.style.setProperty('--ege-task-font',10.6*scale+'pt');
+                            inner.style.setProperty('--ege-img-height',32*scale+'mm');
+                        }
+                    }
+                    page.classList.remove('ege-flow-page');
+                    if(pos<units.length)page=relocate(page,template);
+                }
+                return;
+            }
             const first = root.querySelector('.ege-exam-column-content');
             if (!first) return;
             const units = [...first.children];
