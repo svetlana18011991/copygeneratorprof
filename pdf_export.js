@@ -241,7 +241,17 @@
       const paperW = landscape ? 297 : 210;
       const paperH = landscape ? 210 : 297;
       const pdf = new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation: landscape?'landscape':'portrait',compress:true});
+      // html2canvas clones the entire owner document for every capture.
+      // Detach already-paginated sheets so each clone contains only one sheet.
+      // Preserve the original parent and sibling positions using placeholders.
+      const slots = pages.map(page => {
+        const slot = doc.createComment('pdf-page-slot');
+        page.replaceWith(slot);
+        return slot;
+      });
+      const started = performance.now();
       for (let n = 0; n < pages.length; n++) {
+        slots[n].parentNode.insertBefore(pages[n], slots[n]);
         indicator.textContent = 'Готовлю PDF: страница ' + (n + 1) + ' из ' + pages.length;
         if (n) pdf.addPage('a4', landscape?'landscape':'portrait');
         const canvas = await window.html2canvas(pages[n], {
@@ -261,8 +271,10 @@
           }
         }
         canvas.width = 0; canvas.height = 0;
+        pages[n].remove();
         await pause(0);
       }
+      console.info('[ЕГЭ PDF] Отрисовка '+pages.length+' стр.: '+Math.round(performance.now()-started)+' мс');
       pdf.save(filename.replace(/\.html?$/i, '.pdf'));
       return true;
     } catch (error) {
