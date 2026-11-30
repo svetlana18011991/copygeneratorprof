@@ -155,6 +155,9 @@
       // Freeze math into independent SVG images before rasterizing. Preserve
       // the original container and baseline geometry to keep the paginator valid.
       const mathImages=[];
+      // Assistive MathML is invisible in normal browser rendering, but may
+      // be painted by canvas capture. This print-only document needs no duplicate layer.
+      doc.querySelectorAll('mjx-assistive-mml, .MJX_Assistive_MathML').forEach(node=>node.remove());
       for(const container of doc.querySelectorAll('mjx-container')) {
         const svg=container.querySelector('svg');
         if(!svg) {
@@ -173,7 +176,9 @@
         img.alt='';img.className='ege-pdf-math';
         img.style.cssText='display:inline-block!important;width:'+r.width+'px!important;height:'+r.height+'px!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;vertical-align:'+doc.defaultView.getComputedStyle(svg).verticalAlign+'!important;object-fit:contain!important;';
         img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(copy));
-        svg.replaceWith(img);
+        const display=container.getAttribute('display')==='true';
+        if(display){img.style.setProperty('display','block','important');img.style.setProperty('margin','0 auto','important');const wrap=doc.createElement('div');wrap.style.cssText='display:block;text-align:center;margin:.65em 0;line-height:0;';wrap.append(img);container.replaceWith(wrap);}
+        else container.replaceWith(img);
         mathImages.push(img);
       }
       await waitAssets(doc);
