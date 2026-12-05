@@ -1022,7 +1022,7 @@
             <div style="${scratchViewportStyle}">
                 <div style="position:relative; width:100%; height:${scratchWorkspaceHeight}px; background-color:#fff; background-size:20px 20px; background-image:linear-gradient(to right,#d2e3f2 1px,transparent 1px),linear-gradient(to bottom,#d2e3f2 1px,transparent 1px);">
                     ${diagramHTML || ''}
-                    <canvas id="canvas-${draftId}" style="position:absolute; left:0; top:0; z-index:2; display:block; width:100%; height:100%; touch-action:none; cursor:crosshair;"></canvas>
+                    <canvas id="canvas-${draftId}" style="position:absolute; left:0; top:0; z-index:2; display:block; width:100%; height:100%; touch-action:none; cursor:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAMAAADXqc3KAAAAYFBMVEVaYm+eoKIUIDTg4OXd3ttdaYCPeDsqNUm2vMT+/v56go+8lzfLpT7///+TfECmprw/S19/gH6yzMzSqkHHvq3/0D8AAAD8/Pz8xkD+/v39/f34+PkIFzH/1EEzNC4ABidU/VR+AAAAIHRSTlP8/v4a/vv//f+h/v//d/8L/P8K////AAf//MtQ/P///By7Fz4AAADQSURBVHjabdKJDoMgDIDhckznLneKBZT3f8u1dSHUjMSYfD8gMcDUjkCPe8oLtIdhwOi4gPaI3hylwM4POWcpsPN1tVYKKId1vlgpdcVv/jwvF5tzjwn0/JnLSuG3onEqUA5x+0bdR/xWAJOs0PNv5YRJjqu925y2CqHdpytGXMI/nyBMDk05LzvnkPDeGy5Ll6tzuKJ9oDl/yH11DoMvb4/mpZxDNBa8gdy3TqcaEWxP/w2UU3AIcDp6ROUUEhHG4Zpc6xyIxnpHmrAZD3WTvqe9Li0F4UdYAAAAAElFTkSuQmCC) 4 20, crosshair;"></canvas>
                 </div>
             </div>
         </div>`;
@@ -2112,7 +2112,7 @@
             let canvas = document.getElementById('canvas-' + id);
             if(canvas) {
                 if (tool === 'eraser') { canvas.style.cursor = "url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22><text y=%2220%22 font-size=%2220%22>🧽</text></svg>') 0 20, auto"; } 
-                else if (tool === 'pointer') { canvas.style.cursor = 'move'; } else if (tool === 'zoom') { canvas.style.cursor = 'zoom-in'; } else { canvas.style.cursor = 'crosshair'; }
+                else if (tool === 'pointer') { canvas.style.cursor = 'move'; } else if (tool === 'zoom') { canvas.style.cursor = 'zoom-in'; } else { canvas.style.cursor = (tool === 'pen' || tool === 'highlighter' ? 'url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAMAAADXqc3KAAAAYFBMVEVaYm+eoKIUIDTg4OXd3ttdaYCPeDsqNUm2vMT+/v56go+8lzfLpT7///+TfECmprw/S19/gH6yzMzSqkHHvq3/0D8AAAD8/Pz8xkD+/v39/f34+PkIFzH/1EEzNC4ABidU/VR+AAAAIHRSTlP8/v4a/vv//f+h/v//d/8L/P8K////AAf//MtQ/P///By7Fz4AAADQSURBVHjabdKJDoMgDIDhckznLneKBZT3f8u1dSHUjMSYfD8gMcDUjkCPe8oLtIdhwOi4gPaI3hylwM4POWcpsPN1tVYKKId1vlgpdcVv/jwvF5tzjwn0/JnLSuG3onEqUA5x+0bdR/xWAJOs0PNv5YRJjqu925y2CqHdpytGXMI/nyBMDk05LzvnkPDeGy5Ll6tzuKJ9oDl/yH11DoMvb4/mpZxDNBa8gdy3TqcaEWxP/w2UU3AIcDp6ROUUEhHG4Zpc6xyIxnpHmrAZD3WTvqe9Li0F4UdYAAAAAElFTkSuQmCC) 4 20, crosshair' : 'crosshair'); }
             }
         };
     `;
