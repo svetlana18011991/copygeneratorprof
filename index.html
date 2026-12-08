@@ -52,7 +52,7 @@
     <script defer src="task11_extra.js?v=20260921-4"></script>
     <script defer src="task11_extra_images.js"></script>
     <script defer src="task12.js?v=20260921-5"></script>
-    <script defer src="task12_extra.js?v=20260921-5"></script>
+    <script defer src="task12_extra.js?v=20261208-answers"></script>
     <script defer src="task13.js?v=20260923-1"></script>
     <script defer src="task14.js?v=20261114-remove-obz-1"></script>
     <script defer src="task15.js?v=20260921-4"></script>
@@ -1433,10 +1433,10 @@ body.auth-locked > *:not(#passwordGate) {
         <div id="ege-link-share-box" style="display:none;margin:16px 0 22px;padding:18px;border:1px solid #397a54;background:#123323;border-radius:12px;color:#f6fff8;">
             <div style="font-weight:700;font-size:17px;margin-bottom:8px;">🔗 Ссылка на этот интерактивный вариант</div>
             <p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#d8f3e2;">Ученик откроет ссылку в браузере и увидит свой результат. Архив или HTML-файл не нужны. Ссылка действительна 21 день. Для бессрочной работы скачайте HTML-файл.</p>
-            <textarea id="ege-link-share-url" readonly rows="3" style="box-sizing:border-box;width:100%;font:13px/1.5 monospace;border:1px solid #9bb7a7;border-radius:7px;padding:9px;resize:vertical;background:white;color:#163826;"></textarea>
+            <input type="hidden" id="ege-link-share-url">
             <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;align-items:center;">
-                <button type="button" onclick="egeCopyStudentLink()" style="background:#3baf70;border:0;color:#fff;border-radius:7px;padding:10px 17px;cursor:pointer;font-weight:700;">Копировать ссылку</button>
-                <a id="ege-link-open" href="#" target="_blank" rel="noopener" style="color:#b8ddff;text-decoration:underline;">Проверить в новой вкладке</a>
+                <button type="button" onclick="egeCopyStudentLink()" style="background:#3baf70;border:0;color:#fff;border-radius:7px;padding:10px 17px;cursor:pointer;font-weight:700;">Скопировать ссылку</button>
+
             </div>
             <div id="ege-link-share-status" role="status" aria-live="polite" style="margin-top:11px;font-size:13px;color:#ecf9ed;"></div>
         </div>
@@ -1810,6 +1810,6 @@ body.auth-locked > *:not(#passwordGate) {
 </script>
 
 <script defer src="ege_full_variants.js?v=20261130-original-layout"></script>
-<script defer src="link_trial.js?v=20261120-report-min-1"></script>
+<script defer src="link_trial.js?v=20261208-copy"></script>
 </body>
 </html>

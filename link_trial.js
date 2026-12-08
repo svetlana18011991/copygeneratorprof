@@ -239,6 +239,7 @@
     window.egeShowStudentLink = async function () {
         const box = el('ege-link-share-box');
         if (box) box.style.display = 'block';
+        el('ege-link-share-url').value = '';
         try {
             if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
                 throw new Error('Опубликуйте пробный репозиторий на GitHub Pages, затем создавайте ссылки.');
@@ -262,12 +263,10 @@
                 throw new Error('Слишком длинная ссылка для надёжной отправки через мессенджеры. Уменьшите число заданий или скачайте HTML-файл.');
             }
             el('ege-link-share-url').value = url.href;
-            el('ege-link-open').href = url.href;
             showStatus(`Ссылка готова · ${payload.q.length} заданий. Действует до ${new Date(payload.expires*60000).toLocaleString('ru-RU')}. Отправьте ученику без архива.`, false);
             if (box) box.scrollIntoView({behavior:'smooth', block:'nearest'});
         } catch (error) {
             if (el('ege-link-share-url')) el('ege-link-share-url').value = '';
-            if (el('ege-link-open')) el('ege-link-open').removeAttribute('href');
             showStatus(error.message || String(error), true);
         }
     };
@@ -275,18 +274,29 @@
     window.egeCopyStudentLink = async function () {
         const field = el('ege-link-share-url');
         if (!field || !field.value) { showStatus('Сначала создайте ссылку.', true); return; }
+        const url = field.value;
         try {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                await navigator.clipboard.writeText(field.value);
-            } else {
-                field.focus();field.select();
-                if (!document.execCommand('copy')) throw new Error('Браузер не разрешил копирование');
+            await navigator.clipboard.writeText(url);
+        } catch {
+            const previousFocus = document.activeElement;
+            const buffer = document.createElement('textarea');
+            buffer.value = url;
+            buffer.readOnly = true;
+            buffer.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+            document.body.appendChild(buffer);
+            try {
+                buffer.focus();
+                buffer.select();
+                if (!document.execCommand('copy')) throw new Error();
+            } catch {
+                showStatus('Не удалось скопировать ссылку. Разрешите копирование в браузере и нажмите кнопку ещё раз.', true);
+                return;
+            } finally {
+                buffer.remove();
+                if (previousFocus) previousFocus.focus();
             }
-            showStatus('Ссылка скопирована. Теперь её можно отправить ученику.', false);
-        } catch (error) {
-            field.focus();field.select();
-            showStatus('Выделите ссылку в поле и скопируйте вручную.', true);
         }
+        showStatus('Ссылка скопирована. Теперь её можно отправить ученику.', false);
     };
 
     function setCheckedOptions(payload) {
