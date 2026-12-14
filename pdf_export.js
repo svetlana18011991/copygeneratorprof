@@ -144,6 +144,7 @@
       if (/window\.print\s*\(/.test(html)) {
         const deadline = Date.now() + 45000;
         while (frame.contentWindow && !frame.contentWindow.__egePDFReady && Date.now() < deadline) {
+          if (frame.contentWindow.__egePDFError) throw new Error(frame.contentWindow.__egePDFError);
           await pause(200);
         }
         if (!frame.contentWindow || !frame.contentWindow.__egePDFReady)
