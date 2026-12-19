@@ -131,6 +131,16 @@ with sync_playwright() as pw:
     assert teacher.evaluate('window.egeVariantBatch.every(v=>v.tasks.length===19 && v.tasks.filter(t=>t.part===2).length===7)')
     open_link(make_link(),preview_text())
     print('Two full variants retain 19 tasks and seven part-two tasks',flush=True)
+    for mode in ('compact','fields','keys'):
+        with teacher.expect_download(timeout=180000) as download:
+            if mode=='keys':teacher.evaluate('()=>{downloadAnswers()}')
+            else:teacher.evaluate('(m)=>{downloadPrintPDF(m)}',mode)
+        result=download.value
+        assert result.suggested_filename.endswith('.pdf'),result.suggested_filename
+        pdf=PdfReader(result.path())
+        assert len(pdf.pages)>=1
+        assert all(float(page.mediabox.width)>float(page.mediabox.height) for page in pdf.pages)
+        print('Full batch',mode,'PDF pages:',len(pdf.pages),flush=True)
     assert not dialogs,dialogs
     browser.close()
 server.shutdown()
