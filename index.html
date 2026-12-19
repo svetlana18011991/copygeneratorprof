@@ -1254,13 +1254,13 @@ body.auth-locked > *:not(#passwordGate) {
             <p><strong>Таймер.</strong> Можно задать ограничение по времени. Значение 0 работает как обычный секундомер и показывает, сколько времени ученик затратил на выполнение.</p>
 
             <h3>7. Сгенерируйте вариант</h3>
-            <p>Для ручного набора после выбора заданий и настроек нажмите <strong>«Сгенерировать выбранные задания»</strong>. Для полного набора из 1–19 заданий укажите количество (1–40) и используйте верхнюю кнопку <strong>«🎲 Сгенерировать полные варианты»</strong>.</p>
+            <p>Для ручного набора после выбора заданий и настроек укажите количество вариантов и нажмите <strong>«Создать варианты по выборке»</strong>. Для полного набора из 1–19 заданий укажите количество (1–40) и используйте верхнюю кнопку <strong>«🎲 Сгенерировать полные варианты»</strong>.</p>
 
             <h3>8. Скачайте нужный формат</h3>
             <p>После генерации доступны несколько форматов.</p>
             <p><strong>💻 Интерактивный вариант.</strong> Ученик решает задания прямо в браузере. Доступны проверка, черновики, разборы и тренировка на аналогах — в зависимости от выбранных настроек.</p>
             <p><strong>🖨️ Файл для печати (PDF).</strong> Выберите кнопку PDF без полей или PDF с полями для решения. Полные варианты оформляются на горизонтальном A4, выборочные — на вертикальном A4. Все полные варианты печатаются подряд, после них добавляются общие ключи. Готовый PDF скачивается автоматически, без окна печати.</p>
-            <p><strong>🔑 Ключи (Ответы).</strong> Для пачки полных вариантов создаётся таблица ответов ко всем вариантам; для ручной подборки — отдельные ответы.</p>
+            <p><strong>🔑 Ключи (Ответы).</strong> Для пачки полных вариантов создаётся таблица ответов ко всем вариантам; для выборочных вариантов — ответы ко всей пачке в PDF.</p>
             <p><strong>🎬 Презентация.</strong> Вариант можно оформить как презентацию: выбрать готовый дизайн или использовать собственное оформление.</p>
             <p><strong>🎮 Игра.</strong> Задания можно использовать в игровых форматах для урока, повторения или командной работы.</p>
 
@@ -1321,7 +1321,7 @@ body.auth-locked > *:not(#passwordGate) {
                 <input id="ege-variant-count" type="number" min="1" max="40" step="1" value="1" inputmode="numeric" onblur="egeNormalizeVariantCount()" title="От 1 до 40 вариантов" aria-label="Количество вариантов">
                 <button type="button" class="btn-random-variant ege-fast-btn" onclick="safeGenerateVariant(event,'full')">🎲 Сгенерировать полные варианты</button>
             </div>
-            <div class="ege-fast-manual-tip">Нужны только отдельные задания? Отметьте их ниже и нажмите «Сгенерировать выбранные задания» под настройками. Количество вариантов наверху действует <b>только для полных вариантов 1–19</b>.</div>
+            <div class="ege-fast-manual-tip">Нужны только отдельные задания? Отметьте их ниже и нажмите «Создать варианты по выборке» под настройками. Количество выборочных вариантов указывается отдельно, под списком заданий.</div>
         </div>
         
         <div class="task-row">
@@ -1411,8 +1411,8 @@ body.auth-locked > *:not(#passwordGate) {
         <div id="dynamic-tasks"></div>
 
         <div id="generation-controls" class="ege-manual-generation">
-            <button type="button" class="btn-generate" onclick="safeGenerateVariant(event,'manual')">Сгенерировать выбранные задания</button>
-            <div class="ege-manual-hint">Собирает только отмеченные задания, в одном экземпляре. <a href="#ege-fast-variant-panel">Полный вариант 1–19 — наверху ↑</a></div>
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px"><label for="ege-selection-count">Количество вариантов</label><input id="ege-selection-count" type="number" min="1" max="40" step="1" value="1" required autocomplete="off" inputmode="numeric" style="width:5em;padding:8px;font:inherit"><button type="button" class="btn-generate" style="width:auto;flex:1 1 200px" onclick="egeGenerateSelection(event)">Создать варианты по выборке</button></div>
+            <div class="ege-manual-hint">Собирает указанное количество разных вариантов только из отмеченных заданий. <a href="#ege-fast-variant-panel">Полный вариант 1–19 — наверху ↑</a></div>
         </div>
         <div id="ege-variant-switch" class="ege-variant-switch" aria-live="polite"></div>
         
@@ -1428,7 +1428,7 @@ body.auth-locked > *:not(#passwordGate) {
             <button class="btn-dl btn-ans" onclick="downloadAnswers()">🔑 Ключи (Ответы)</button>
             <button class="btn-dl" style="background: #e65100;" onclick="openGameMenu()">🎮 Создать игру</button>
             <button class="btn-dl" style="background: #1976d2;" onclick="openPresentationMenu()">🎬 Создать презентацию</button>
-            <button type="button" class="btn-dl" style="background:#237c50;color:white;" onclick="egeShowStudentLink()">🔗 Ссылка для ученика (тест)</button>
+            <button type="button" class="btn-dl" style="background:#237c50;color:white;" onclick="egeShowStudentLink()">🔗 Ссылка для ученика</button>
         </div>
         <div id="ege-link-share-box" style="display:none;margin:16px 0 22px;padding:18px;border:1px solid #397a54;background:#123323;border-radius:12px;color:#f6fff8;">
             <div style="font-weight:700;font-size:17px;margin-bottom:8px;">🔗 Ссылка на этот интерактивный вариант</div>
@@ -1458,7 +1458,7 @@ body.auth-locked > *:not(#passwordGate) {
         </div>
 
         <div class="pres-preview-card" style="border-color: #ff4081;" onclick="generatePresentation2()">
-            <div class="pres-thumb" id="thumb2" style="background-image: url('https://svetlana18011991.github.io/generator11prof/f1.png'); border-color: #ff4081;"></div>
+            <div class="pres-thumb" id="thumb2" style="background-image: url('./f1.png'); border-color: #ff4081;"></div>
             <div>
                 <div style="font-weight:bold; color:#ff4081; font-size:1.2em;">Авторский стиль 2</div>
                 <div style="font-size:0.85em; color:#bbb;">Розовый неон (Весна)</div>
@@ -1466,7 +1466,7 @@ body.auth-locked > *:not(#passwordGate) {
         </div>
 
         <div class="pres-preview-card" style="border-color: #9c27b0;" onclick="generatePresentation3()">
-            <div class="pres-thumb" id="thumb3" style="background-image: url('https://svetlana18011991.github.io/generator11prof/s2.png'); border-color: #9c27b0;"></div>
+            <div class="pres-thumb" id="thumb3" style="background-image: url('./s2.png'); border-color: #9c27b0;"></div>
             <div>
                 <div style="font-weight:bold; color:#9c27b0; font-size:1.2em;">Авторский стиль 3</div>
                 <div style="font-size:0.85em; color:#bbb;">Фиолетовый неон</div>

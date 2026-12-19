@@ -1,0 +1,50 @@
+name: Verify profile copy (no deployment)
+on:
+  push:
+    branches: [PROFILE-COPY-OPTIMIZE-2026-12-20]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Static and recovery checks
+        run: |
+          set -e
+          node --check ege_full_variants.js
+          node --check pdf_export.js
+          python3 -m py_compile ege_versions/build.py tests/copy-profile-browser.py
+          python3 tests/pages-recovery.test.py
+          node tests/link-router.test.cjs
+          node tests/link-trial.test.cjs
+          node --test --test-name-pattern='the new exam|every main and extra|economics is task' tests/exam-numbering.test.cjs
+      - name: Read last successful copy publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 50471669799 --repo "$GITHUB_REPOSITORY" --name ege-release-state --dir "$RUNNER_TEMP/prev"
+          cat "$RUNNER_TEMP/prev/ege-release.json"
+      - name: Build old and proposed publications without deploying
+        run: |
+          export PYTHONPATH="$PWD/ege_versions"
+          python3 - <<'PY'
+          import build, json, os, time
+          from pathlib import Path
+          tmp=Path(os.environ['RUNNER_TEMP'])
+          prior=json.loads((tmp/'prev/ege-release.json').read_text())
+          build.build(tmp/'old',prior)
+          manifest=build.state(build.textgit('rev-parse','HEAD'),prior,int(time.time()))
+          build.build(tmp/'new',manifest)
+          PY
+      - name: Install browser test dependencies
+        run: |
+          pip install playwright pypdf
+          python -m playwright install --with-deps chromium
+      - name: Browser, preserved links, PDF
+        run: python3 tests/copy-profile-browser.py "$RUNNER_TEMP/old" "$RUNNER_TEMP/new" "$RUNNER_TEMP/prev/ege-release.json"

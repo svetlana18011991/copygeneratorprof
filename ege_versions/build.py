@@ -9,6 +9,12 @@ from pathlib import Path
 HERE=Path(__file__).resolve().parent
 DAY=86400
 LIMIT=950_000_000
+# These files belong to the teacher's intro or independent free generator.
+# A pupil restores the precise bank, not an old copy of the intro/free site.
+# Keep the named root files for ordinary teacher access.
+TEACHER_ONLY={'compressed.mp4','free.html','ege_free.js','ege_free_bank.js','ege_free_scratchpad.js'}
+ORIGINAL_SITE=b'https://svetlana18011991.github.io/generator11prof/'
+COPY_SITE=b'https://svetlana18011991.github.io/copygeneratorprof/'
 
 def git(*args):
     return subprocess.check_output(['git',*args])
@@ -127,10 +133,13 @@ def build(out, manifest):
     router=(HERE/'router.js').read_text()
     current=manifest['active']
     for version,entry in manifest['versions'].items():
-        sha=entry['sha']; tree=dict(published_files(sha));mapping={}
+        sha=entry['sha']; tree=dict(published_files(sha));mapping={};rootmap={}
         if not all(x in tree for x in ('index.html','app_core.js','link_trial.js')):raise RuntimeError('Required files absent in '+sha)
         for name,oid in tree.items():
             if name=='index.html':continue
+            if name in TEACHER_ONLY:
+                if version==current:write(out/name,git('cat-file','blob',oid))
+                continue
             ext=Path(name).suffix.lower()
             if not re.fullmatch(r'\.[a-z0-9]{1,10}',ext):ext='.bin'
             # Archived core rewrites generated student asset references, not the tasks themselves.
@@ -150,14 +159,21 @@ def build(out, manifest):
             else:key=oid;data=None
             rel='ege-objects/'+key+ext;mapping[name]=rel
             if not (out/rel).exists():write(out/rel,data if data is not None else git('cat-file','blob',oid))
-            if version==current:write(out/name,git('cat-file','blob',oid))
-        html=git('cat-file','blob',tree['index.html']).decode('utf-8-sig')
+            if version==current:
+                # The teacher's banks are still available at their familiar file paths;
+                # use content-derived cache busting for changed generated files.
+                current_data=git('cat-file','blob',oid)
+                if name in ('app_core.js','presentations.js'):
+                    current_data=current_data.replace(ORIGINAL_SITE,COPY_SITE)
+                write(out/name,current_data)
+                rootmap[name]='ege-objects/'+hashlib.sha256(current_data).hexdigest()+ext
+        html=git('cat-file','blob',tree['index.html']).replace(ORIGINAL_SITE,COPY_SITE).decode('utf-8-sig')
         # Historical entry pages cannot produce new links; route ordinary access to root.
         setup='''<base href="../../"><script>window.__EGE_RELEASE={id:%s,archive:true,root:new URL('../../',location.href).href};window.__EGE_ARCHIVE_FILES=%s;if(!location.hash.startsWith('#student='))location.replace(window.__EGE_RELEASE.root);</script>'''%(safe_json(version),safe_json(mapping))
         archived=script_paths(html,mapping,True)
-        # Restore the original synchronous execution order in student snapshots.
-        # The inline database initialization and legacy core depend on it.
-        archived=re.sub(r'(<script\\b[^>]*?)\\s+defer(?=\\s|>)', r'\1', archived, flags=re.I)
+        # Do not download the teacher's introductory video in a pupil link.
+        archived=re.sub(r'<video\b[^>]*>.*?</video>',lambda m: '' if 'compressed.mp4' in m[0] else m[0],archived,flags=re.I|re.S)
+        # Keep the original script execution order, including deferred scripts.
         # Hidden generator does not need to typeset its preview. The pupil
         # document has its own embedded mathematical engine.
         archived=re.sub(r'<script\b[^>]*\bsrc=["\']https://cdn\.jsdelivr\.net/npm/mathjax@3/es5/tex-mml-chtml\.js["\'][^>]*>\s*</script>', '<script>window.MathJax=window.MathJax||{};window.MathJax.typesetPromise=()=>Promise.resolve();</script>', archived, flags=re.I)
@@ -169,7 +185,6 @@ def build(out, manifest):
         if version==current:
             setup='''<script>window.__EGE_RELEASE={id:%s,archive:false,root:new URL('./',location.href).href};if(location.hash.startsWith('#student='))location.replace(new URL('v.html'+location.hash,window.__EGE_RELEASE.root).href);</script>'''%safe_json(version)
             # Root uses original files, but a new script URL for every changed blob.
-            rootmap={name:'ege-objects/'+oid+Path(name).suffix for name,oid in tree.items()}
             write(out/'index.html',inject(script_paths(html,rootmap,False),setup))
     write(out/'ege-release.json',safe_json(manifest))
     write(out/'v.html','''<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Интерактивный вариант</title><style>body{background:#f4f7f6;color:#333;font:16px/1.5 Arial,sans-serif;padding:20px}main{max-width:620px;margin:10vh auto;background:white;padding:28px;border-radius:14px;box-shadow:0 6px 24px #0002}h2{color:#003399}</style></head><body><main><h2 id="heading">Открываем интерактивный вариант…</h2><p id="message">Проверяем срок действия и версию банка.</p></main><script>'''+router+'</script></body></html>')
@@ -177,7 +192,9 @@ def build(out, manifest):
     # The Pages artifact must not exceed the service limit. Never silently drop an active version.
     total=sum(p.stat().st_size for p in out.rglob('*') if p.is_file())
     if total>LIMIT:raise RuntimeError(f'Publication {total:,} bytes exceeds safety limit {LIMIT:,}. Existing site remains unchanged.')
-    print(f'Built {len(manifest["versions"])} versions; {total:,} bytes.')
+    object_bytes=sum(p.stat().st_size for p in (out/'ege-objects').rglob('*') if p.is_file())
+    print(f'Built {len(manifest["versions"])} versions; {total:,} bytes; shared immutable objects: {object_bytes:,} bytes.')
+    print('Teacher-only archives excluded; all student banks remain content-addressed.')
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--out',required=True,type=Path);p.add_argument('--base-url',default='');p.add_argument('--previous-sha',default='');p.add_argument('--previous-json',type=Path);p.add_argument('--recovery-run',default='');p.add_argument('--baseline');p.add_argument('--now',type=int,default=int(time.time()));a=p.parse_args()

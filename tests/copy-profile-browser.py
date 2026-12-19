@@ -1,0 +1,128 @@
+"""Verify the copy's real published files without deploying GitHub Pages."""
+import json,re,threading,sys,hashlib
+from pathlib import Path
+from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+from playwright.sync_api import sync_playwright
+from pypdf import PdfReader
+
+old,new,previous = map(Path,sys.argv[1:4])
+manifest=json.loads((new/'ege-release.json').read_text())
+prior=json.loads(previous.read_text())
+assert prior['active'] in manifest['versions']
+for key,entry in manifest['versions'].items():
+    assert (new/'ege-archive'/key/'index.html').is_file(),key
+    page=(new/'ege-archive'/key/'index.html').read_text()
+    m=re.search(r'window\.__EGE_ARCHIVE_FILES=(\{.*?\});if\(',page)
+    assert m,key
+    files=json.loads(m[1])
+    assert 'app_core.js' in files and 'link_trial.js' in files and 'task19.js' in files
+    assert all((new/f).is_file() for f in files.values())
+print('Preserved versions:',len(manifest['versions']),flush=True)
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self,*args,**kwargs):super().__init__(*args,directory=str(server.root),**kwargs)
+    def log_message(self,*args):pass
+server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+server.root=old
+threading.Thread(target=server.serve_forever,daemon=True).start()
+url='http://127.0.0.1:'+str(server.server_port)+'/'
+source=(new/'index.html').read_text()
+session=re.search(r"var SESSION_STORAGE_KEY = '([^']+)';",source)[1]
+password=re.search(r'var PASSWORD_HASH = (\d+);',source)[1]
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
+    ctx=browser.new_context(accept_downloads=True,viewport={'width':1440,'height':1000})
+    ctx.add_init_script('sessionStorage.setItem('+json.dumps(session)+','+json.dumps(password)+')')
+    # Browser test uses a real MathJax bundle locally, no dependence on external providers.
+    def route(r):
+        u=r.request.url
+        if u.startswith(url):return r.continue_()
+        if 'tex-mml-chtml.js' in u or 'tex-mml-svg.js' in u:
+            return r.fulfill(path=new/'mathjax-tex-mml-svg.js',content_type='application/javascript')
+        return r.abort()
+    ctx.route('**/*',route)
+    teacher=ctx.new_page()
+    dialogs=[]
+    teacher.on('dialog',lambda d:(dialogs.append(d.message),d.dismiss()))
+    teacher.set_default_timeout(120000)
+    def load():
+        teacher.goto(url,wait_until='domcontentloaded')
+        teacher.wait_for_selector('#dynamic-tasks .task-row',state='attached')
+        teacher.evaluate("document.getElementById('sticker-select').value='none'")
+    def snapshot():
+        return teacher.evaluate("window.currentGeneratedTasks.map(t=>[t.taskTid,t.taskKind,t.protoIndex,t.sourceTaskIndex,t.text,t.answer])")
+    def make_link():
+        teacher.evaluate('egeShowStudentLink()')
+        link=teacher.locator('#ege-link-share-url').input_value()
+        assert link.startswith(url+'v.html#student=3.'),link[:120]
+        return link
+    def open_link(link,expected):
+        pupil=ctx.new_page()
+        pupil.set_default_timeout(120000)
+        pupil.goto(link,wait_until='domcontentloaded')
+        pupil.wait_for_function("(n)=>document.querySelectorAll('.generated-task-block').length===n && !document.documentElement.classList.contains('ege-student-link')",arg=len(expected))
+        actual=pupil.locator('.generated-task-block .task-copy').all_text_contents()
+        assert len(actual)==len(expected),actual
+        # Comparison using normalised rendered text captured on teacher's preview.
+        assert [re.sub(r'\s+',' ',x).strip() for x in actual]==expected
+        pupil.close()
+    def preview_text(): return [re.sub(r'\s+',' ',x).strip() for x in teacher.locator('#output-section .generated-task-block .task-copy').all_text_contents()]
+    load()
+    teacher.evaluate("document.getElementById('ege-variant-count').value='1'; safeGenerateVariant(null,'full')")
+    teacher.wait_for_function("window.egeVariantBatch.length===1 && window.currentGeneratedTasks.length===19 && !document.querySelector('.ege-fast-btn').disabled")
+    old_text=preview_text()
+    old_link=make_link()
+    print('Old full link issued from previous published revision',flush=True)
+    server.root=new
+    open_link(old_link,old_text)
+    print('Old link still restores 19 correct tasks',flush=True)
+    load()
+    assert teacher.locator('#ege-selection-count').input_value()=='1'
+    assert teacher.locator('#generation-controls .btn-generate').count()==1
+    assert teacher.locator('#generation-controls .btn-generate').inner_text()=='Создать варианты по выборке'
+    teacher.evaluate("""()=>{
+      document.querySelectorAll('input[id^="count-"]').forEach(x=>x.value='0');
+      const blocks=[['task1','main'],['task2','extra'],['task13','main']];
+      for(const [tid,kind] of blocks){
+        const d=getPrototypeData(tid,kind);
+        if(!d?.prototypes?.length) throw Error(tid+'/'+kind);
+        d.prototypes.forEach((p,i)=>document.getElementById(getPrototypeCheckboxId(tid,i,kind)).checked=i<2);
+        document.getElementById('count-'+(kind==='extra'?'extra-':'')+tid).value='1';
+      }
+      updateTaskTotal();
+    }""")
+    teacher.locator('#ege-selection-count').fill('3')
+    teacher.locator('#generation-controls .btn-generate').click()
+    teacher.wait_for_function("window.egeVariantBatch.length===3 && !document.querySelector('#generation-controls .btn-generate').disabled")
+    plans=teacher.evaluate("window.egeVariantBatch.map(e=>e.plan.map(p=>[p.tid,p.kind,p.protoIndex,p.taskIndex]))")
+    assert len(set(map(str,plans)))==3,plans
+    assert all(len(p)==3 and p[1][1]=='extra' for p in plans),plans
+    for i in range(3):
+        teacher.locator('#ege-active-variant').select_option(str(i))
+        assert teacher.evaluate("window.manualVariantPlan.map(p=>[p.tid,p.kind,p.protoIndex,p.taskIndex])")==plans[i]
+        link=make_link()
+        open_link(link,preview_text())
+    print('Three distinct selections (main, extra, part two) switch and issue correct pupil links',flush=True)
+    teacher.evaluate("""()=>{const real=window.egeDownloadReadyPrintPdf;window.egeDownloadReadyPrintPdf=(html,name)=>{
+        const d=new DOMParser().parseFromString(html,'text/html');
+        window.__testPdf={name,groups:[...d.querySelectorAll('main.print-page')].map(p=>p.querySelectorAll('.task-print-block').length)};
+        return real(html,name);
+    }}""")
+    for mode in ('compact','fields','keys'):
+        with teacher.expect_download(timeout=180000) as download:
+            if mode=='keys':teacher.evaluate('()=>{downloadAnswers()}')
+            else:teacher.evaluate('(m)=>{downloadPrintPDF(m)}',mode)
+        result=download.value
+        assert result.suggested_filename.endswith('.pdf'),result.suggested_filename
+        pdf=PdfReader(result.path())
+        assert len(pdf.pages)>=3,len(pdf.pages)
+        assert teacher.evaluate('window.__testPdf.groups')==[3,3,3]
+        print(mode,'PDF pages:',len(pdf.pages),flush=True)
+    teacher.locator('#ege-variant-count').fill('2')
+    teacher.locator('.ege-fast-btn').click()
+    teacher.wait_for_function("window.egeVariantBatch.length===2 && !document.querySelector('.ege-fast-btn').disabled")
+    assert teacher.evaluate('window.egeVariantBatch.every(v=>v.tasks.length===19 && v.tasks.filter(t=>t.part===2).length===7)')
+    open_link(make_link(),preview_text())
+    print('Two full variants retain 19 tasks and seven part-two tasks',flush=True)
+    assert not dialogs,dialogs
+    browser.close()
+server.shutdown()
