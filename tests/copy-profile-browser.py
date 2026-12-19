@@ -78,7 +78,7 @@ with sync_playwright() as pw:
     load()
     assert teacher.locator('#ege-selection-count').input_value()=='1'
     assert teacher.locator('#generation-controls .btn-generate').count()==1
-    assert teacher.locator('#generation-controls .btn-generate').inner_text()=='Создать варианты по выборке'
+    assert teacher.locator('#generation-controls .btn-generate').text_content().strip()=='Создать варианты по выборке'
     teacher.evaluate("""()=>{
       document.querySelectorAll('input[id^="count-"]').forEach(x=>x.value='0');
       const blocks=[['task1','main'],['task2','extra'],['task13','main']];
