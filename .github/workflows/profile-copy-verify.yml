@@ -23,7 +23,8 @@ jobs:
           python3 tests/pages-recovery.test.py
           node tests/link-router.test.cjs
           node tests/link-trial.test.cjs
-          node --test --test-name-pattern='the new exam|every main and extra|economics is task' tests/exam-numbering.test.cjs
+          git diff --exit-code e22b5799b70150e076df47d5c6a5365c438b7210 HEAD -- 'task*.js' 'archive*.js' 'ege_exam_structure.js'
+          node --test --test-name-pattern='the new exam|economics is task' tests/exam-numbering.test.cjs
       - name: Read last successful copy publication
         env:
           GH_TOKEN: ${{ github.token }}
