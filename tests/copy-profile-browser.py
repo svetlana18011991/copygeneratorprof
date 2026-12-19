@@ -81,12 +81,20 @@ with sync_playwright() as pw:
     assert teacher.locator('#generation-controls .btn-generate').text_content().strip()=='Создать варианты по выборке'
     teacher.evaluate("""()=>{
       document.querySelectorAll('input[id^="count-"]').forEach(x=>x.value='0');
-      const blocks=[['task1','main'],['task2','extra'],['task13','main']];
-      for(const [tid,kind] of blocks){
-        const d=getPrototypeData(tid,kind);
-        if(!d?.prototypes?.length) throw Error(tid+'/'+kind);
-        d.prototypes.forEach((p,i)=>document.getElementById(getPrototypeCheckboxId(tid,i,kind)).checked=i<2);
-        document.getElementById('count-'+(kind==='extra'?'extra-':'')+tid).value='1';
+      const available=[];
+      for(const tid of getUniqueTaskIds()) for(const kind of ['main','extra']){
+        const data=getPrototypeData(tid,kind), input=document.getElementById('count-'+(kind==='extra'?'extra-':'')+tid);
+        if(!input||!data?.prototypes?.length)continue;
+        const boxes=data.prototypes.map((p,i)=>({p,i,el:document.getElementById(getPrototypeCheckboxId(tid,i,kind))})).filter(x=>x.el&&x.p.tasks?.length);
+        if(boxes.length>=2)available.push({tid,kind,data,input,boxes});
+      }
+      const main=available.find(x=>x.kind==='main'&&Number(x.data.part||1)===1);
+      const extra=available.find(x=>x.kind==='extra'&&x.tid!==main?.tid);
+      const second=available.find(x=>x.kind==='main'&&Number(x.data.part||1)>=2&&x.tid!==extra?.tid);
+      if(!main||!extra||!second)throw Error('Missing fixture blocks');
+      for(const block of [main,extra,second]){
+        block.boxes.forEach((box,i)=>box.el.checked=i<2);
+        block.input.value='1';
       }
       updateTaskTotal();
     }""")
@@ -95,7 +103,7 @@ with sync_playwright() as pw:
     teacher.wait_for_function("window.egeVariantBatch.length===3 && !document.querySelector('#generation-controls .btn-generate').disabled")
     plans=teacher.evaluate("window.egeVariantBatch.map(e=>e.plan.map(p=>[p.tid,p.kind,p.protoIndex,p.taskIndex]))")
     assert len(set(map(str,plans)))==3,plans
-    assert all(len(p)==3 and p[1][1]=='extra' for p in plans),plans
+    assert all(len(p)==3 and sum(x[1]=='extra' for x in p)==1 for p in plans),plans
     for i in range(3):
         teacher.locator('#ege-active-variant').select_option(str(i))
         assert teacher.evaluate("window.manualVariantPlan.map(p=>[p.tid,p.kind,p.protoIndex,p.taskIndex])")==plans[i]
