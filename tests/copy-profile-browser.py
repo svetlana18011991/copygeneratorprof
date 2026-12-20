@@ -158,12 +158,42 @@ with sync_playwright() as pw:
         assert len(pdf.pages)>=3,len(pdf.pages)
         assert teacher.evaluate('window.__testPdf.groups')==[3,3,3]
         print(mode,'PDF pages:',len(pdf.pages),flush=True)
-    teacher.locator('#ege-variant-count').fill('2')
+    teacher.locator('#ege-variant-count').fill('4')
     teacher.locator('.ege-fast-btn').click()
-    teacher.wait_for_function("window.egeVariantBatch.length===2 && !document.querySelector('.ege-fast-btn').disabled")
+    teacher.wait_for_function("window.egeVariantBatch.length===4 && !document.querySelector('.ege-fast-btn').disabled")
     assert teacher.evaluate('window.egeVariantBatch.every(v=>v.tasks.length===19 && v.tasks.filter(t=>t.part===2).length===7)')
     open_link(make_link(),preview_text())
-    print('Two full variants retain 19 tasks and seven part-two tasks',flush=True)
+    print('Four full variants retain 19 tasks and seven part-two tasks',flush=True)
+
+    # Force the exact type of long trigonometric answer shown in the reported bug
+    # into all four printed columns; no bank data is modified in the repository.
+    teacher.evaluate(r"""()=>{
+        const answer='<b>а)</b> \\(x=\\pi n;\\;x=\\frac{\\pi}{4}+2\\pi n;\\;x=-\\frac{3\\pi}{4}+2\\pi n,\\;n\\in\\mathbb Z.\\)<br><b>б)</b> \\(-\\frac{13\\pi}{4},\\;-3\\pi,\\;-2\\pi.\\)';
+        for(const entry of window.egeVariantBatch) entry.tasks.find(t=>t.taskTid==='task13').answer=answer;
+        window.currentGeneratedTasks.find(t=>t.taskTid==='task13').answer=answer;
+        window.__keyChecks=[];
+        const actual=window.html2canvas;
+        window.html2canvas=(page,options)=>{
+            for(const table of page.querySelectorAll('table.ege-answer-table')){
+                const rows=[...table.tBodies[0].rows];
+                const heads=[...table.tHead.rows[0].cells];
+                if(heads[0].getBoundingClientRect().width>=table.getBoundingClientRect().width*.12) throw Error('Number column too wide');
+                for(const cell of table.querySelectorAll('td')){
+                    const b=cell.getBoundingClientRect();
+                    for(const math of cell.querySelectorAll('img.ege-pdf-math')){
+                        const m=math.getBoundingClientRect();
+                        if(m.left<b.left-1 || m.right>b.right+1 || m.top<b.top-1 || m.bottom>b.bottom+1) throw Error('Math outside cell '+cell.parentElement.rowIndex+': '+JSON.stringify([m.x,m.right,b.x,b.right]));
+                    }
+                    if(cell.scrollWidth>cell.clientWidth+2) throw Error('Answer cell overflow');
+                }
+                const area=page.querySelector('.ege-keys-content')||page;
+                const end=area.querySelector('.ege-keys-note')||table;
+                if(end.getBoundingClientRect().bottom>area.getBoundingClientRect().bottom-parseFloat(getComputedStyle(area).paddingBottom)+1) throw Error('Answer table outside printable page');
+                window.__keyChecks.push({rows:rows.map(r=>Number(r.cells[0].textContent)),columns:heads.length-1,math:table.querySelectorAll('img.ege-pdf-math').length});
+            }
+            return actual(page,options);
+        };
+    }""")
     for mode in ('compact','fields','keys'):
         with teacher.expect_download(timeout=180000) as download:
             if mode=='keys':teacher.evaluate('()=>{downloadAnswers()}')
@@ -178,6 +208,11 @@ with sync_playwright() as pw:
         pdf=PdfReader(result.path())
         assert len(pdf.pages)>=1
         assert all(float(page.mediabox.width)>float(page.mediabox.height) for page in pdf.pages)
+        checked=teacher.evaluate("window.__keyChecks.splice(0)")
+        assert checked and all(p['columns']==4 for p in checked),checked
+        assert [row for p in checked for row in p['rows']]==list(range(1,20)),checked
+        assert sum(p['math'] for p in checked)>=12,checked
+        print('PASS: all 19 rows, four answer columns and long formulas stay within cells:', mode, flush=True)
         print('Full batch',mode,'PDF pages:',len(pdf.pages),flush=True)
     assert not dialogs,dialogs
     browser.close()

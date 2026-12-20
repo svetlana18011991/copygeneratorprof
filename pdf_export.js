@@ -201,6 +201,7 @@
       }
       if (html.includes('mathjax-tex-mml-svg.js') && !frame.contentWindow.MathJax?.startup?.promise) throw new Error('Не загрузился MathJax. Проверьте интернет.');
       if (frame.contentWindow.MathJax?.startup?.promise) await frame.contentWindow.MathJax.startup.promise;
+      if (frame.contentWindow.__egeKeyLayoutReady) await frame.contentWindow.__egeKeyLayoutReady;
       forcePrintRules(doc);
       // Freeze math into independent SVG images before rasterizing. Preserve
       // the original container and baseline geometry to keep the paginator valid.
@@ -232,6 +233,12 @@
         mathImages.push(img);
       }
       await waitAssets(doc);
+      // Standalone keys will be captured as A4 sheets with the same inner width.
+      // Recheck the final SVG images (not only the MathJax DOM) before capture.
+      for (const section of doc.querySelectorAll('.ege-key-sheet')) {
+        section.style.cssText += ';width:297mm!important;height:210mm!important;padding:12mm 16mm!important;background:#fff!important;box-sizing:border-box!important;margin:0!important;';
+      }
+      if (frame.contentWindow.egeFitPrintKeyTables) frame.contentWindow.egeFitPrintKeyTables();
       let pages = [...doc.querySelectorAll('.ege-exam-page')];
       let landscape = pages.length > 0;
       const fullExam = landscape;
