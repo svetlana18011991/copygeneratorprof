@@ -31,7 +31,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 50520405939 --repo "$GITHUB_REPOSITORY" --name ege-release-state --dir "$RUNNER_TEMP/prev"
+          gh run download 50578902666 --repo "$GITHUB_REPOSITORY" --name ege-release-state --dir "$RUNNER_TEMP/prev"
           cat "$RUNNER_TEMP/prev/ege-release.json"
       - name: Build old and proposed publications without deploying
         run: |

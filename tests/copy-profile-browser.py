@@ -146,7 +146,12 @@ with sync_playwright() as pw:
     for mode in ('compact','fields','keys'):
         with teacher.expect_download(timeout=180000) as download:
             if mode=='keys':teacher.evaluate('()=>{downloadAnswers()}')
-            else:teacher.evaluate('(m)=>{downloadPrintPDF(m)}',mode)
+            else:
+                teacher.locator('#btn-group .btn-pdf').click()
+                choices=teacher.locator('#ege-print-dialog [data-ege-print]')
+                assert choices.evaluate_all("(els)=>els.map(el=>el.dataset.egePrint)")==['compact','fields']
+                assert choices.nth(0).evaluate('(el)=>el.getBoundingClientRect().top') < choices.nth(1).evaluate('(el)=>el.getBoundingClientRect().top')
+                teacher.locator(f'#ege-print-dialog [data-ege-print="{mode}"]').click()
         result=download.value
         assert result.suggested_filename.endswith('.pdf'),result.suggested_filename
         pdf=PdfReader(result.path())
@@ -162,7 +167,12 @@ with sync_playwright() as pw:
     for mode in ('compact','fields','keys'):
         with teacher.expect_download(timeout=180000) as download:
             if mode=='keys':teacher.evaluate('()=>{downloadAnswers()}')
-            else:teacher.evaluate('(m)=>{downloadPrintPDF(m)}',mode)
+            else:
+                teacher.locator('#btn-group .btn-pdf').click()
+                choices=teacher.locator('#ege-print-dialog [data-ege-print]')
+                assert choices.evaluate_all("(els)=>els.map(el=>el.dataset.egePrint)")==['compact','fields']
+                assert choices.nth(0).evaluate('(el)=>el.getBoundingClientRect().top') < choices.nth(1).evaluate('(el)=>el.getBoundingClientRect().top')
+                teacher.locator(f'#ege-print-dialog [data-ege-print="{mode}"]').click()
         result=download.value
         assert result.suggested_filename.endswith('.pdf'),result.suggested_filename
         pdf=PdfReader(result.path())
