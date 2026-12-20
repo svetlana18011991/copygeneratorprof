@@ -1,0 +1,60 @@
+name: compact-test
+on:
+  push:
+    branches: [compact-check-20261220]
+    paths: ['.github/workflows/compact-test.yml']
+permissions:
+  contents: read
+  pages: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          git checkout 10fa56ca96822a42565087fccc68712931bd8dac
+          python ege_versions/build.py --baseline 10fa56ca96822a42565087fccc68712931bd8dac --out "$RUNNER_TEMP/old"
+          git checkout 7f45367b2248e82756aa8c3a0259672064458132
+          node --check pdf_export.js
+          python ege_versions/build.py --previous-sha 10fa56ca96822a42565087fccc68712931bd8dac --previous-json "$RUNNER_TEMP/old/ege-release.json" --out "$RUNNER_TEMP/new"
+          pip -q install playwright pypdf
+          python -m playwright install chromium --only-shell >/dev/null
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          p=Path(os.environ['RUNNER_TEMP'])/'new/pdf_export.js'
+          s=p.read_text()
+          a=s.index('      // Measure again')
+          b=s.index('      // The source paginator')
+          s=s[:a]+"""const audit=()=>[...doc.querySelectorAll('.ege-exam-page[data-variant]')].map(p=>[p.dataset.variant,...[...p.querySelectorAll('[data-exam-task]')].map(t=>t.dataset.examTask)]);
+          const before=audit();
+          """+s[a:b]+"""if(doc.body.classList.contains('ege-compact')){
+           const after=audit();
+           const ids=rows=>rows.flatMap(([id,...tasks])=>tasks.map(t=>id+'-'+t)).join(',');
+           if(ids(before)!==ids(after)||after.length>before.length)throw Error('task order');
+           window.__stats=[before.map(x=>x.length-1),after.map(x=>x.length-1)];
+          }
+          """+s[b:]
+          p.write_text(s)
+          p=Path('tests/copy-profile-browser.py')
+          s=p.read_text().replace('return actual(page,options);',"""if(page.ownerDocument.body.classList.contains('ege-compact')){
+           for(const col of page.querySelectorAll('.ege-exam-column')){
+           let y=col.getBoundingClientRect().top;
+           const limit=Math.min(col.getBoundingClientRect().bottom,page.querySelector('.ege-exam-footer').getBoundingClientRect().top);
+           for(const u of col.querySelectorAll('.ege-exam-unit')){
+           const r=u.getBoundingClientRect();
+           if(r.top<y-1||r.bottom>limit+1)throw Error('overlap or clipping');
+           y=r.bottom;
+           }
+           }
+          }
+          return actual(page,options);""").replace('        checked=teacher.evaluate',"""        if mode=='compact':print('BEFORE AFTER',teacher.evaluate('window.__stats'),flush=True)
+                  checked=teacher.evaluate""")
+          p.write_text(s)
+          PY
+          python tests/copy-profile-browser.py "$RUNNER_TEMP/old" "$RUNNER_TEMP/new" "$RUNNER_TEMP/old/ege-release.json"
