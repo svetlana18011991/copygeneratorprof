@@ -55,16 +55,32 @@ with sync_playwright() as pw:
         link=teacher.locator('#ege-link-share-url').input_value()
         assert link.startswith(url+'v.html#student=3.'),link[:120]
         return link
-    def open_link(link,expected):
-        pupil=ctx.new_page()
+    def verify_pupil(pupil,expected):
         pupil.set_default_timeout(120000)
-        pupil.goto(link,wait_until='domcontentloaded')
         pupil.wait_for_function("(n)=>document.querySelectorAll('.generated-task-block').length===n && !document.documentElement.classList.contains('ege-student-link')",arg=len(expected))
         actual=pupil.locator('.generated-task-block .task-copy').all_text_contents()
         assert len(actual)==len(expected),actual
         # Comparison using normalised rendered text captured on teacher's preview.
         assert [re.sub(r'\s+',' ',x).strip() for x in actual]==expected
+        # Complete the actual student work; only the PNG action may appear.
+        pupil.evaluate("""()=>{const inputs=[...document.querySelectorAll('.ans-box')];if(inputs[0])inputs[0].value=inputs[0].getAttribute('data-ans');if(inputs[1])inputs[1].value='987654321';}""")
+        pupil.locator('#btn-check').click()
+        card=pupil.locator('#res-box .ege-student-report button')
+        assert card.count()==1
+        assert card.text_content().strip()=='Скачать карточку итогов'
+        assert 'Время выполнения:' in pupil.locator('#res-box').text_content()
+        assert 'navigator.share' not in pupil.evaluate('egeStudentReport.toString()')
+        assert 'clipboard' not in pupil.evaluate('egeStudentReport.toString()')
+        with pupil.expect_download(timeout=30000) as downloaded:
+            card.click()
+        png=downloaded.value
+        assert png.suggested_filename=='Карточка_итогов.png',png.suggested_filename
+        assert Path(png.path()).read_bytes()[:8]==b'\x89PNG\r\n\x1a\n'
         pupil.close()
+    def open_link(link,expected):
+        pupil=ctx.new_page()
+        pupil.goto(link,wait_until='domcontentloaded')
+        verify_pupil(pupil,expected)
     def preview_text(): return [re.sub(r'\s+',' ',x).strip() for x in teacher.locator('#output-section .generated-task-block .task-copy').all_text_contents()]
     load()
     teacher.evaluate("document.getElementById('ege-variant-count').value='1'; safeGenerateVariant(null,'full')")
@@ -74,9 +90,11 @@ with sync_playwright() as pw:
     print('Old full link issued from previous published revision',flush=True)
     server.root=new
     open_link(old_link,old_text)
-    print('Old link still restores 19 correct tasks',flush=True)
+    print('Old link still restores 19 correct tasks and downloads only the results PNG',flush=True)
     load()
     assert teacher.locator('#ege-selection-count').input_value()=='1'
+    assert 'После проверки работы ученик сможет поделиться' not in teacher.locator('body').text_content()
+    assert 'navigator.share' not in teacher.evaluate('egeStudentReport.toString()')
     assert teacher.locator('#generation-controls .btn-generate').count()==1
     assert teacher.locator('#generation-controls .btn-generate').text_content().strip()=='Создать варианты по выборке'
     teacher.evaluate("""()=>{
@@ -108,7 +126,17 @@ with sync_playwright() as pw:
         teacher.locator('#ege-active-variant').select_option(str(i))
         assert teacher.evaluate("window.manualVariantPlan.map(p=>[p.tid,p.kind,p.protoIndex,p.taskIndex])")==plans[i]
         link=make_link()
-        open_link(link,preview_text())
+        anchor=teacher.locator('#ege-link-open')
+        assert anchor.is_visible()
+        assert anchor.get_attribute('href')==link
+        assert anchor.get_attribute('target')=='_blank'
+        if i==0:
+            with teacher.expect_popup(timeout=30000) as popup:
+                anchor.click()
+            verify_pupil(popup.value,preview_text())
+            print('New tab opens exact selected student link and downloads PNG',flush=True)
+        else:
+            open_link(link,preview_text())
     print('Three distinct selections (main, extra, part two) switch and issue correct pupil links',flush=True)
     teacher.evaluate("""()=>{const real=window.egeDownloadReadyPrintPdf;window.egeDownloadReadyPrintPdf=(html,name)=>{
         const d=new DOMParser().parseFromString(html,'text/html');

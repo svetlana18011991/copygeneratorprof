@@ -131,12 +131,22 @@ def build(out, manifest):
     out.mkdir(parents=True)
     assets=(HERE/'asset-map.js').read_text()
     router=(HERE/'router.js').read_text()
+    # Results UI is shared by all preserved versions, without copying or modifying their banks.
+    report=(HERE.parent/'ege_result_card.js').read_bytes()
+    report_rel='ege-objects/'+hashlib.sha256(report).hexdigest()+'.js'
+    write(out/report_rel,report)
     current=manifest['active']
     for version,entry in manifest['versions'].items():
         sha=entry['sha']; tree=dict(published_files(sha));mapping={};rootmap={}
         if not all(x in tree for x in ('index.html','app_core.js','link_trial.js')):raise RuntimeError('Required files absent in '+sha)
         for name,oid in tree.items():
             if name=='index.html':continue
+            if name=='ege_result_card.js':
+                if version==current:
+                    data=git('cat-file','blob',oid)
+                    write(out/name,data)
+                    rootmap[name]='ege-objects/'+hashlib.sha256(data).hexdigest()+'.js'
+                continue
             if name in TEACHER_ONLY:
                 if version==current:write(out/name,git('cat-file','blob',oid))
                 continue
@@ -170,7 +180,12 @@ def build(out, manifest):
         html=git('cat-file','blob',tree['index.html']).replace(ORIGINAL_SITE,COPY_SITE).decode('utf-8-sig')
         # Historical entry pages cannot produce new links; route ordinary access to root.
         setup='''<base href="../../"><script>window.__EGE_RELEASE={id:%s,archive:true,root:new URL('../../',location.href).href};window.__EGE_ARCHIVE_FILES=%s;if(!location.hash.startsWith('#student='))location.replace(window.__EGE_RELEASE.root);</script>'''%(safe_json(version),safe_json(mapping))
+        # Replace the results presentation in every archive, including previously issued links.
+        # The hash-verified source bank and link decoder remain untouched.
         archived=script_paths(html,mapping,True)
+        archived=re.sub(r'<script\b[^>]*\bsrc=["\'](?:\./)?ege_result_card\.js(?:\?[^"\']*)?["\'][^>]*>\s*</script>', '', archived, flags=re.I)
+        archived,n=re.subn(r'</body\s*>',lambda m:'<script defer src="'+report_rel+'"></script>'+m[0],archived,count=1,flags=re.I)
+        if n!=1: raise RuntimeError('No closing body for archived report UI '+sha)
         # Do not download the teacher's introductory video in a pupil link.
         archived=re.sub(r'<video\b[^>]*>.*?</video>',lambda m: '' if 'compressed.mp4' in m[0] else m[0],archived,flags=re.I|re.S)
         # Keep the original script execution order, including deferred scripts.

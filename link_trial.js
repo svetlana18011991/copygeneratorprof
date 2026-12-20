@@ -240,6 +240,8 @@
         const box = el('ege-link-share-box');
         if (box) box.style.display = 'block';
         el('ege-link-share-url').value = '';
+        const openLink = el('ege-link-open');
+        if (openLink) {openLink.hidden = true;openLink.removeAttribute('href');}
         try {
             if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
                 throw new Error('Опубликуйте пробный репозиторий на GitHub Pages, затем создавайте ссылки.');
@@ -263,6 +265,7 @@
                 throw new Error('Слишком длинная ссылка для надёжной отправки через мессенджеры. Уменьшите число заданий или скачайте HTML-файл.');
             }
             el('ege-link-share-url').value = url.href;
+            if (openLink) {openLink.href=url.href;openLink.hidden=false;}
             showStatus(`Ссылка готова · ${payload.q.length} заданий. Действует до ${new Date(payload.expires*60000).toLocaleString('ru-RU')}. Отправьте ученику без архива.`, false);
             if (box) box.scrollIntoView({behavior:'smooth', block:'nearest'});
         } catch (error) {

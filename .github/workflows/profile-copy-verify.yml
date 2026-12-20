@@ -19,6 +19,8 @@ jobs:
           set -e
           node --check ege_full_variants.js
           node --check pdf_export.js
+          node --check ege_result_card.js
+          node tests/student-report.test.cjs
           python3 -m py_compile ege_versions/build.py tests/copy-profile-browser.py
           python3 tests/pages-recovery.test.py
           node tests/link-router.test.cjs
@@ -29,7 +31,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 50471669799 --repo "$GITHUB_REPOSITORY" --name ege-release-state --dir "$RUNNER_TEMP/prev"
+          gh run download 50520405939 --repo "$GITHUB_REPOSITORY" --name ege-release-state --dir "$RUNNER_TEMP/prev"
           cat "$RUNNER_TEMP/prev/ege-release.json"
       - name: Build old and proposed publications without deploying
         run: |

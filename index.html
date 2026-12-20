@@ -1418,9 +1418,6 @@ body.auth-locked > *:not(#passwordGate) {
         
         <div id="info-board"></div>
         
-        <div style="margin:12px 0;padding:12px;border:1px solid #397a54;border-radius:9px;color:inherit;">
-            <small>После проверки работы ученик сможет поделиться результатами через доступное приложение, скопировать подробный отчёт или скачать карточку PNG. Отправка выполняется самостоятельно; имя и почта ученика не запрашиваются.</small>
-        </div>
         <div id="btn-group" class="btn-group">
             <button class="btn-dl btn-html" onclick="downloadStudentHTML()">💻 Интерактивный вариант</button>
             <button class="btn-dl btn-pdf" onclick="downloadPrintPDF('compact')">📄 PDF без полей</button>
@@ -1436,7 +1433,7 @@ body.auth-locked > *:not(#passwordGate) {
             <input type="hidden" id="ege-link-share-url">
             <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;align-items:center;">
                 <button type="button" onclick="egeCopyStudentLink()" style="background:#3baf70;border:0;color:#fff;border-radius:7px;padding:10px 17px;cursor:pointer;font-weight:700;">Скопировать ссылку</button>
-
+                <a id="ege-link-open" target="_blank" rel="noopener noreferrer" hidden style="color:#b8ddff;text-decoration:underline;font-weight:600;">Проверить в новой вкладке</a>
             </div>
             <div id="ege-link-share-status" role="status" aria-live="polite" style="margin-top:11px;font-size:13px;color:#ecf9ed;"></div>
         </div>
@@ -1599,6 +1596,7 @@ body.auth-locked > *:not(#passwordGate) {
 
 <script defer src="pdf_export.js?v=20261214-print-math"></script>
 <script defer src="app_core.js?v=20261214-print-math"></script>
+<script defer src="ege_result_card.js"></script>
 
 <script defer src="presentations.js?v=20261104-3"></script>
 
